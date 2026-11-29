@@ -34,7 +34,10 @@ window.WB_CONFIG = {
   teams: {
     "集训营": { leader: "沈鑫满", teachers: ["孙宏頔", "李雪", "李雪莹"] },
     "无忧": { leader: "", teachers: ["刘佳媛", "孙瑞泽", "娄雪", "张铎", "刘晨", "李娜", "陈星达"] }
-  }
+  },
+
+  // 专业课学管名单（模块一「专业课学管」为固定下拉，仅可从下列选项中选择）
+  proTutors: ["崔正耀", "孙泽至", "杨皓然", "白映雪", "刘圣", "西医助教", "408学管"]
 };
 
 </script>
@@ -456,6 +459,8 @@ Object.keys(TEAMS).forEach(function (t) {
 
 const SUBJECTS = ["政治", "英语", "数学", "专业课"];
 const PRO_COURSES = ["专业课VIP20H", "专业课VIP40H", "专业课70HVIP", "408计算机综合", "306 西医综合", "333教育学综合", "199管综", "396经综", "法硕非法学"];
+/* 专业课学管：固定下拉选项（名单在 config.js 的 proTutors 维护，历史值不在名单内时编辑弹窗以「（原值）」保留） */
+const PRO_TUTORS = (CFG.proTutors && CFG.proTutors.length ? CFG.proTutors : ["崔正耀", "孙泽至", "杨皓然", "白映雪", "刘圣", "西医助教", "408学管"]);
 /* 报名项目 → 报名课程（联动下拉） */
 const PROJECTS = ["无忧走读", "集训营"];
 const CAMP_COURSES = [
@@ -1001,7 +1006,7 @@ const BASIC_FILTER_DEFS = [
   { label: "四级成绩", key: "cet4", get: function (r) { return r.basic.cet4 || BF_EMPTY; } },
   { label: "六级成绩", key: "cet6", get: function (r) { return r.basic.cet6 || BF_EMPTY; } },
   { label: "负责学管", key: "owner", quick: true, get: function (r) { return r.owner || BF_EMPTY; } },
-  { label: "专业课学管", key: "proTutor", quick: true, get: function (r) { return r.basic.proTutor || BF_EMPTY; } },
+  { label: "专业课学管", key: "proTutor", quick: true, domain: PRO_TUTORS, get: function (r) { return r.basic.proTutor || BF_EMPTY; } },
   { label: "备注" },
   { label: "操作", sticky: true }
 ];
@@ -1473,9 +1478,10 @@ function openBasicModal(rec) {
     '<div><label>是否添加家长微信</label><select id="fmWechat"><option value="否"' + (b.parentWechat !== "是" ? " selected" : "") + '>否</option><option value="是"' + (b.parentWechat === "是" ? " selected" : "") + '>是</option></select></div></div>' +
     '<div class="frow">' +
     '<div><label>学生电话</label><input id="fmPhone" inputmode="tel" value="' + esc(b.studentPhone) + '" placeholder="如 138xxxx8888 / 可填备用号码"></div>' +
-    '<div><label>专业课学管</label><input id="fmProTutor" list="proTutorList" value="' + esc(b.proTutor) + '" placeholder="可选择或手动填写"><datalist id="proTutorList">' +
-    ALL_TEACHERS.concat(["沈鑫满"]).map(function (n) { return '<option value="' + esc(n) + '"></option>'; }).join("") +
-    '</datalist></div></div>' +
+    '<div><label>专业课学管</label><select id="fmProTutor"><option value="">— 请选择 —</option>' +
+    (b.proTutor && PRO_TUTORS.indexOf(b.proTutor) < 0 ? '<option value="' + esc(b.proTutor) + '" selected>' + esc(b.proTutor) + "（原值）</option>" : "") +
+    PRO_TUTORS.map(function (n) { return '<option value="' + esc(n) + '"' + (b.proTutor === n ? " selected" : "") + ">" + esc(n) + "</option>"; }).join("") +
+    "</select></div></div>" +
     '<div class="frow">' +
     '<div><label>性别</label><select id="fmGender"><option value="">— 请选择 —</option>' +
     '<option value="男"' + (b.gender === "男" ? " selected" : "") + '>男</option>' +
