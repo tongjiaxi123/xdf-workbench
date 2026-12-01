@@ -263,6 +263,7 @@ td.actions{white-space:nowrap}
 .form .mpick-panel .mpick-opt.is-checked{background:var(--brand-soft);color:var(--brand);font-weight:600}
 .form .mpick-panel .mpick-opt.is-critical.is-checked{background:var(--red-soft);color:var(--red)}
 .form .mpick-panel .mpick-opt.is-critical input{accent-color:var(--red)}
+.form .mpick-panel .mpick-opt .mpick-legacy{color:var(--muted);font-style:normal;font-size:11px;margin-left:4px;white-space:nowrap}
 .tag-id{background:var(--blue-soft);color:var(--blue);white-space:nowrap}
 
 /* 目标分数输入区（随报名科目联动） */
@@ -515,7 +516,17 @@ function courseOptionsHTML(proj, keep) {
 }
 const SEASONS = ["27 考季", "28 考季", "29 考季", "30 考季"];
 const IDENTITIES = ["校级干部", "班级干部", "社团干部", "校园代理", "无干部身份"];
-const INTERACTIONS = ["作业提交度高", "出勤率高", "出勤率预警", "作业打卡预警", "失联"];
+/* 互动性标签（2026-12-01 用户指定 3 项，可多选） */
+const INTERACTIONS = ["互动配合度高（学习主动性高）", "互动度一般（常规配合）", "互动度性低（配合度低）"];
+/* 互动性标签配色（新 3 项 + 旧 5 项兜底，云端历史记录可能仍是旧标签） */
+const IT_CLS = {
+  "互动配合度高（学习主动性高）": "tag-ok",
+  "互动度一般（常规配合）": "tag-warn",
+  "互动度性低（配合度低）": "tag-danger",
+  "作业提交度高": "tag-ok", "出勤率高": "tag-ok", "出勤率预警": "tag-warn", "作业打卡预警": "tag-warn", "失联": "tag-danger"
+};
+/* 互动性风险标签：新「配合度低」+ 旧「失联 / 预警」兼容 */
+const IT_RISK = ["互动度性低（配合度低）", "出勤率预警", "作业打卡预警", "失联"];
 const TESTS = { entrance: "入学测试", monthly: "月考成绩", stage: "阶段测试成绩", mock: "全真模考成绩" };
 /* 异动管控标签（可多选，2026-12-01 用户指定 7 项） */
 const MOVEMENTS = ["正常无异动", "出勤风险", "作业打卡风险", "失联", "学习配合度低", "退费异动", "已退费"];
@@ -635,7 +646,14 @@ function isRefunded(r) { return movementsOf(r && r.referral).indexOf("已退费"
 
 /* 转介绍分层评分规则 */
 const ID_SCORE = { "校级干部": 5, "校园代理": 4, "班级干部": 4, "社团干部": 3, "无干部身份": 1 };
-const ACT_SCORE = { "作业提交度高": 4, "出勤率高": 3, "出勤率预警": 2, "作业打卡预警": 1, "失联": 0 };
+const ACT_SCORE = {
+  /* 新 3 档（2026-12-01）：沿用 0-4 分区间，分层阈值不变 */
+  "互动配合度高（学习主动性高）": 4,
+  "互动度一般（常规配合）": 2,
+  "互动度性低（配合度低）": 0,
+  /* 旧 5 档：云端历史 107 条记录仍带旧标签，保留映射避免历史学员分层突变 */
+  "作业提交度高": 4, "出勤率高": 3, "出勤率预警": 2, "作业打卡预警": 1, "失联": 0
+};
 function peerScore(n) { n = parseInt(n, 10) || 0; if (n >= 5) return 4; if (n >= 3) return 3; if (n >= 1) return 1; return 0; }
 const LAYER_RULE = { S: { min: 16, label: "S级·重点层", cls: "layer-S" }, A: { min: 11, label: "A级·潜力层", cls: "layer-A" }, B: { min: 6, label: "B级·培养层", cls: "layer-B" }, C: { min: 0, label: "C级·观察层", cls: "layer-C" } };
 function computeLayer(ref) {
@@ -2166,9 +2184,9 @@ function openTestEntryModal(testKey, rec) {
 
 /* ---------- 模块三：转续看板 ---------- */
 /* isRefunded / movementsOf 等见「转续看板标签」工具区（支持多选数组 + 旧单值兼容） */
-/* 风险标签 = 互动性里的失联/预警 + 异动管控里的风险类标签 */
+/* 风险标签 = 互动性里的风险档（新「配合度低」/ 旧「失联、预警」） + 异动管控里的风险类标签 */
 function riskTagsOf(ref) {
-  const its = interactionsOf(ref).filter(function (v) { return v === "失联" || v.indexOf("预警") >= 0; });
+  const its = interactionsOf(ref).filter(function (v) { return IT_RISK.indexOf(v) >= 0; });
   const mvs = movementsOf(ref).filter(function (v) { return MV_RISK.indexOf(v) >= 0; });
   return its.concat(mvs);
 }
@@ -2182,8 +2200,7 @@ function interactionTagHTML(ref) {
   const its = interactionsOf(ref);
   if (!its.length) return "—";
   return its.map(function (v) {
-    const cls = v === "失联" ? "tag-danger" : v.indexOf("预警") >= 0 ? "tag-warn" : "tag-ok";
-    return '<span class="tag ' + cls + '">' + esc(v) + "</span>";
+    return '<span class="tag ' + (IT_CLS[v] || "tag-ok") + '">' + esc(v) + "</span>";
   }).join(" ");
 }
 function identityCellHTML(ref) {
@@ -2218,7 +2235,7 @@ function renderReferral() {
     '<div class="legend-item ' + LAYER_RULE.A.cls + '"><b>' + cnt.A + "</b> " + LAYER_RULE.A.label + "</div>" +
     '<div class="legend-item ' + LAYER_RULE.B.cls + '"><b>' + cnt.B + "</b> " + LAYER_RULE.B.label + "</div>" +
     '<div class="legend-item ' + LAYER_RULE.C.cls + '"><b>' + cnt.C + "</b> " + LAYER_RULE.C.label + "</div>" +
-    '<div class="legend-note">分层标准（系统自动判定）：总分 = 身份分（校级5/校园代理4/班级4/社团3/无1） + 推荐工单数(0-10) + 互动分（作业提交度高4/出勤率高3/出勤率预警2/作业打卡预警1/失联0） + 身边考研人数分（≥5人4分/3-4人3分/1-2人1分）<br>S级≥16分 · A级11-15分 · B级6-10分 · C级≤5分。标签更新后分层自动刷新，无需手工归类。<br><b>多选计分：</b>学员身份 / 互动性 / 异动管控均可勾选多个标签，身份分与互动分按所选标签中的<b>最高分</b>计（多选好标签不会反而降分），风险标签另在下方风险清单单独管控。<br><b>重点规则：</b>学员身份含「校园代理」且推荐工单为 0（或未填）时，该学员<b>不进入 S 级·重点层与 A 级·潜力层</b>（最高记为 B 级·培养层）。<br>异动管控标签（正常无异动 / 出勤风险 / 作业打卡风险 / 失联 / 学习配合度低 / 退费异动 / 已退费）可多选；「正常无异动」与其它标签互斥。勾选「已退费」需二次核实确认，确认后该学员自动转入「模块四 · 退费学员档案」并打开退费信息登记。</div></div>' +
+    '<div class="legend-note">分层标准（系统自动判定）：总分 = 身份分（校级5/校园代理4/班级4/社团3/无1） + 推荐工单数(0-10) + 互动分（互动配合度高4/互动度一般2/互动度性低0） + 身边考研人数分（≥5人4分/3-4人3分/1-2人1分）<br>S级≥16分 · A级11-15分 · B级6-10分 · C级≤5分。标签更新后分层自动刷新，无需手工归类。<br><b>多选计分：</b>学员身份 / 互动性 / 异动管控均可勾选多个标签，身份分与互动分按所选标签中的<b>最高分</b>计（多选好标签不会反而降分），风险标签另在下方风险清单单独管控。<br><b>重点规则：</b>学员身份含「校园代理」且推荐工单为 0（或未填）时，该学员<b>不进入 S 级·重点层与 A 级·潜力层</b>（最高记为 B 级·培养层）。<br>互动性标签（2026-12-01 更新）：互动配合度高（学习主动性高）/ 互动度一般（常规配合）/ 互动度性低（配合度低），可多选；历史记录中的旧互动标签（作业提交度高 / 出勤率高 / 出勤率预警 / 作业打卡预警 / 失联）按原分值兼容计算，编辑时以「历史值」保留。<br>异动管控标签（正常无异动 / 出勤风险 / 作业打卡风险 / 失联 / 学习配合度低 / 退费异动 / 已退费）可多选；「正常无异动」与其它标签互斥。勾选「已退费」需二次核实确认，确认后该学员自动转入「模块四 · 退费学员档案」并打开退费信息登记。</div></div>' +
     '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>学生姓名</th><th>学员编号</th>' +
     (S.role !== "teacher" ? "<th>负责学管</th>" : "") +
     "<th>学员身份</th><th>推荐工单数</th><th>互动性</th><th>身边同学考研人数</th><th>异动管控</th><th>转介绍分层</th><th class=\"sticky-right\">操作</th></tr></thead><tbody>" +
@@ -2237,6 +2254,10 @@ function renderReferral() {
 /* ---------- 通用多选下拉：触发条 + 复选框浮层（2026-12-01） ---------- */
 function mpickHTML(id, label, opts, sel, extra) {
   const chosen = splitTags(sel);
+  /* 历史值兜底：已选值不在当前选项名单中（如旧版互动性 5 项标签）时，追加为可勾选项并标注「历史值」，避免编辑保存时丢失 */
+  const allOpts = opts.slice();
+  const legacy = [];
+  chosen.forEach(function (v) { if (allOpts.indexOf(v) < 0) { allOpts.push(v); legacy.push(v); } });
   const chips = chosen.length
     ? chosen.map(function (v) { return '<span class="mpick-chip">' + esc(v) + '</span>'; }).join("")
     : '<span class="mpick-ph">— 点击选择（可多选）—</span>';
@@ -2245,10 +2266,11 @@ function mpickHTML(id, label, opts, sel, extra) {
     '<div class="mpick-box">' +
     '<div class="mpick-trigger" id="' + id + '_t">' + chips + '<span class="mpick-caret">▾</span></div>' +
     '<div class="mpick-panel" id="' + id + '_p" style="display:none">' +
-      opts.map(function (v) {
+      allOpts.map(function (v) {
         const on = chosen.indexOf(v) >= 0;
+        const isLegacy = legacy.indexOf(v) >= 0;
         return '<label class="mpick-opt' + (on ? ' is-checked' : '') + (v === "已退费" ? ' is-critical' : '') + '">' +
-          '<input type="checkbox" value="' + esc(v) + '"' + (on ? ' checked' : '') + '><span>' + esc(v) + '</span></label>';
+          '<input type="checkbox" value="' + esc(v) + '"' + (on ? ' checked' : '') + '><span>' + esc(v) + (isLegacy ? '<em class="mpick-legacy">（历史值）</em>' : '') + '</span></label>';
       }).join("") +
     '</div></div>' + (extra || '') + '</div>';
 }
