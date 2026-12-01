@@ -1835,8 +1835,8 @@ function openBatchImportModal() {
   openModal(
     '<h3>⬆ 批量导入测试成绩</h3>' +
     '<div class="imp-steps">' +
-      '<div class="hint" style="margin-bottom:10px"><b>使用步骤：</b>① 在下方找到本次组织的测试类型 → ② 点「⬇ 下载模板」（模板已自动填好您名下 <b>' + scope.length + ' 名在读学员</b>的姓名与学员编号）→ ③ 学管只需填写「考试日期 / 政治 / 英语 / 数学」，保存后点「⬆ 导入成绩」选择该文件即可。<b>模板中的学员顺序可以任意调整</b>，直接按测试系统导出的名单顺序粘贴成绩即可，系统会自动匹配。</div>' +
-      '<div class="imp-rules"><b>匹配规则：</b>请勿改动模板<b>前两列（学生姓名、学员编号）的列名与位置、不要增删列</b>，也不要删掉或改写这两列的内容；<b class="imp-hl">但学员行的先后顺序可以任意调整</b>——测试系统导出的名单与本工作台在读名单顺序不一致时，<b>无需重新排序誊写</b>，可整块粘贴，系统逐行以「<b>学员编号 + 学生姓名</b>」双字段<b>自行匹配</b>到对应学员，与行号、排列顺序无关。<br>仅导入<b>在读学员</b>（已退费学员自动跳过）；姓名或编号对不上、三科全空、超出卷面满分的行会跳过并逐条列出原因。<br>若本次考试卷面不是标准满分（政治 100 / 英语 100 / 数学 150），请先在对应测试行修改「卷面满分」再导入，学情报告会据此折算。</div>' +
+      '<div class="hint" style="margin-bottom:10px"><b>使用步骤：</b>① 在下方找到本次组织的测试类型 → ② 点「⬇ 下载模板」（模板已自动填好您名下 <b>' + scope.length + ' 名在读学员</b>的姓名与学员编号）→ ③ 学管只需填写「考试日期 / 政治 / 英语 / 数学」，保存后点「⬆ 导入成绩」选择该文件即可。<b>模板中的学员顺序可以任意调整</b>，直接按测试系统导出的名单顺序粘贴成绩即可，系统会自动匹配。<br><b class="imp-hl">月考专项：</b>「月考成绩」一行支持<b>直接导入月考页面下载的导出文件</b>（一行 = 一名学生一科目的流水表），无需套模板——系统按「试卷科目 + 得分」自动聚合每个学生的政治/英语/数学成绩后一次导入。</div>' +
+      '<div class="imp-rules"><b>匹配规则：</b>请勿改动模板<b>前两列（学生姓名、学员编号）的列名与位置、不要增删列</b>，也不要删掉或改写这两列的内容；<b class="imp-hl">但学员行的先后顺序可以任意调整</b>——测试系统导出的名单与本工作台在读名单顺序不一致时，<b>无需重新排序誊写</b>，可整块粘贴，系统逐行以「<b>学员编号 + 学生姓名</b>」双字段<b>自行匹配</b>到对应学员，与行号、排列顺序无关（月考导出文件同样按「学员编码 + 学生姓名」自动匹配）。<br>仅导入<b>在读学员</b>（已退费学员自动跳过）；姓名或编号对不上、三科全空（未参考）、超出卷面满分的行会跳过并逐条列出原因；月考导出文件中「得分」为空的科目按缺科处理。<br>若本次考试卷面不是标准满分（政治 100 / 英语 100 / 数学 150），请先在对应测试行修改「卷面满分」再导入，学情报告会据此折算。</div>' +
       '<div class="imp-grid">' + rows + '</div>' +
       '<div class="imp-result" id="impResult" style="display:none"></div>' +
       '<div class="modal-foot"><button id="impClose">关闭</button></div></div>'
@@ -2686,6 +2686,7 @@ function downloadTestTemplate(testKey) {
     ["8. 仅导入在读学员；已退费学员、无编辑权限的学员会自动跳过。"],
     ["9. 同一测试下相同日期且相同三科分数的记录不会重复导入，避免误操作重复点击。"],
     ["10. 不参加本次测试的学员，请删除整行或把分数列留空；可自由增删学员行，但不要改动姓名与编号列的列名与位置。"],
+    ["11. 月考可以直接用月考页面下载的导出文件导入：在「" + TESTS[testKey] + "」一行点「⬆ 导入成绩」选择该文件即可，系统按「试卷科目 + 得分」自动聚合三科成绩（得分留空的科目按缺科处理）。"],
     [],
     ["导入入口：模块二 · 学员学情信息 → 右上角「⬆ 批量导入成绩」→ 找到「" + TESTS[testKey] + "」→ 点「⬆ 导入成绩」"]
   ];
@@ -2730,7 +2731,7 @@ async function importTestExcel(testKey, file, fullMarks, done) {
     const wb = await readWorkbook(file);
     /* 自动找出含「姓名类 + 编号类」表头的数据页：模板、以及测试系统导出的整表（姓名/学号等别名）都能识别，忽略「填写说明」页 */
     const NAME_H = ["学生姓名", "姓名", "学生", "学员姓名"];
-    const SID_H = ["学员编号", "学员号", "编号", "学号", "考号"];
+    const SID_H = ["学员编号", "学员号", "编号", "学号", "学员编码"];
     let sheetName = wb.SheetNames[0];
     for (const sn of wb.SheetNames) {
       const head = (XLSX.utils.sheet_to_json(wb.Sheets[sn], { defval: "", header: 1 })[0] || []).map(normCell);
@@ -2739,13 +2740,62 @@ async function importTestExcel(testKey, file, fullMarks, done) {
       if (hasName && hasSid) { sheetName = sn; break; }
     }
     const rows = sheetRows(wb, sheetName);
+    /* 月考页面导出长表（一行 = 一生一科目，列含「试卷科目/得分/月考批次」）：按姓名+编号聚合为一生一条 */
+    const head0 = (XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: "", header: 1 })[0] || []).map(normCell);
+    const isLong = head0.indexOf("试卷科目") >= 0 && head0.indexOf("得分") >= 0;
+    const entries = [];
+    if (isLong) {
+      if (testKey !== "monthly") {
+        if (done) done({ testKey: testKey, items: [{ line: "—", name: "—", sid: "—", matched: "", ok: false, msg: "该文件是月考系统导出的流水表格式，请在「月考成绩」一行点「导入成绩」" }], full: fm });
+        return;
+      }
+      const groups = [];
+      const gIdx = {};
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        const name = normCell(pick(row, NAME_H));
+        const sid = normCell(pick(row, SID_H));
+        const subj = normCell(pick(row, ["试卷科目"]));
+        let sk = "";
+        if (subj.indexOf("政") >= 0) sk = "political";
+        else if (subj.indexOf("英") >= 0) sk = "english";
+        else if (subj.indexOf("数") >= 0) sk = "math";
+        if (!sk) continue; /* 报告只录政英数三科，其它科目行忽略 */
+        const key = name + "||" + sidNum(sid);
+        if (!gIdx[key]) { gIdx[key] = { name: name, sid: sid, lines: [], scores: {}, date: "" }; groups.push(gIdx[key]); }
+        if (gIdx[key].lines.indexOf(i + 2) < 0) gIdx[key].lines.push(i + 2);
+        const dt = importDate(pick(row, ["月考批次", "考试日期", "日期"]));
+        if (dt && !gIdx[key].date) gIdx[key].date = dt;
+        const v = pick(row, ["得分"]);
+        if (v === "" || v === null || v === undefined) continue; /* 未参考/无成绩的科目按缺科处理 */
+        gIdx[key].scores[sk] = String(v).trim();
+      }
+      groups.forEach(function (g) {
+        entries.push({ line: g.lines.join("、"), name: g.name, sid: g.sid, scores: g.scores, date: g.date || today() });
+      });
+    } else {
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        const cell = function (col) {
+          const v = pick(row, col);
+          return (v === "" || v === null || v === undefined) ? "" : String(v).trim();
+        };
+        entries.push({
+          line: i + 2,
+          name: normCell(pick(row, ["学生姓名", "姓名", "学生"])),
+          sid: normCell(pick(row, ["学员编号", "学员号", "编号", "学号"])),
+          scores: { political: cell(["政治"]), english: cell(["英语"]), math: cell(["数学"]) },
+          date: importDate(pick(row, ["考试日期", "日期"]))
+        });
+      }
+    }
     const scope = batchScope();
     let okN = 0;
-    for (let i = 0; i < rows.length; i++) {
-      const row = rows[i];
-      const item = { line: i + 2, name: "", sid: "", matched: "", ok: false, msg: "" };
-      const name = normCell(pick(row, ["学生姓名", "姓名", "学生"]));
-      const sid = normCell(pick(row, ["学员编号", "学员号", "编号", "学号"]));
+    for (let i = 0; i < entries.length; i++) {
+      const en = entries[i];
+      const item = { line: en.line, name: "", sid: "", matched: "", ok: false, msg: "" };
+      const name = en.name;
+      const sid = en.sid;
       item.name = name || "（空）";
       item.sid = sid || "（空）";
       if (!name || !sid) { item.msg = "缺少学生姓名或学员编号"; items.push(item); continue; }
@@ -2760,12 +2810,8 @@ async function importTestExcel(testKey, file, fullMarks, done) {
         items.push(item); continue;
       }
       if (!canEditRec(rec)) { item.matched = rec.basic.name; item.msg = "无编辑权限"; items.push(item); continue; }
-      const cell = function (col) {
-        const v = pick(row, col);
-        return (v === "" || v === null || v === undefined) ? "" : String(v).trim();
-      };
-      const p = cell(["政治"]), e = cell(["英语"]), m = cell(["数学"]);
-      if (p === "" && e === "" && m === "") { item.matched = rec.basic.name; item.msg = "三科成绩均为空（未参加可删除该行）"; items.push(item); continue; }
+      const p = en.scores.political || "", e = en.scores.english || "", m = en.scores.math || "";
+      if (p === "" && e === "" && m === "") { item.matched = rec.basic.name; item.msg = "三科成绩均为空（未参加的学员自动跳过）"; items.push(item); continue; }
       const cap = { 政治: fm.political, 英语: fm.english, 数学: fm.math };
       const vals = { 政治: p, 英语: e, 数学: m };
       let bad = "";
@@ -2776,7 +2822,7 @@ async function importTestExcel(testKey, file, fullMarks, done) {
         else if (n > cap[k]) bad = k + "分数 " + n + " 超过卷面满分 " + cap[k] + "，请检查弹窗中的卷面满分设置";
       });
       if (bad) { item.matched = rec.basic.name; item.msg = bad; items.push(item); continue; }
-      const date = importDate(pick(row, ["考试日期", "日期"]));
+      const date = en.date || today();
       if (!rec.tests[testKey]) rec.tests[testKey] = [];
       const dup = rec.tests[testKey].some(function (x) {
         return String(x.date || "") === date && String(x.political || "") === p && String(x.english || "") === e && String(x.math || "") === m;
