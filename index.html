@@ -247,6 +247,24 @@ td.actions{white-space:nowrap}
 .cb{display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer}
 .hintbox{font-size:12px;color:var(--muted);margin-top:4px}
 
+/* 模块三 · 标签多选下拉（触发条 + 复选框浮层） */
+.form .mpick{position:relative;margin-bottom:13px}
+.form .mpick>label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:5px}
+.form .mpick-box{position:relative}
+.form .mpick-trigger{min-height:38px;border:1px solid var(--line);border-radius:8px;background:#fbfcfe;padding:7px 30px 7px 10px;cursor:pointer;display:flex;flex-wrap:wrap;gap:5px;align-items:center;transition:border-color .15s}
+.form .mpick-trigger:hover{border-color:var(--brand)}
+.form .mpick-ph{color:#a7b0be;font-size:13px}
+.form .mpick-caret{position:absolute;right:11px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:12px;pointer-events:none}
+.form .mpick-chip{background:var(--brand-soft);color:var(--brand);border-radius:6px;padding:2px 8px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.form .mpick-panel{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:40;background:#fff;border:1px solid var(--line);border-radius:9px;box-shadow:0 10px 28px rgba(15,23,42,.16);padding:6px;max-height:240px;overflow:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px}
+.form .mpick-panel .mpick-opt{display:flex;align-items:center;gap:8px;padding:8px 9px;border-radius:7px;cursor:pointer;font-size:13.5px;color:var(--txt);margin:0;font-weight:400}
+.form .mpick-panel .mpick-opt:hover{background:#f6f8fb}
+.form .mpick-panel .mpick-opt input{width:15px;height:15px;accent-color:var(--brand);flex:none;margin:0;padding:0}
+.form .mpick-panel .mpick-opt.is-checked{background:var(--brand-soft);color:var(--brand);font-weight:600}
+.form .mpick-panel .mpick-opt.is-critical.is-checked{background:var(--red-soft);color:var(--red)}
+.form .mpick-panel .mpick-opt.is-critical input{accent-color:var(--red)}
+.tag-id{background:var(--blue-soft);color:var(--blue);white-space:nowrap}
+
 /* 目标分数输入区（随报名科目联动） */
 .tscore-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:6px}
 .tscore-item{background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:9px 10px}
@@ -499,7 +517,10 @@ const SEASONS = ["27 考季", "28 考季", "29 考季", "30 考季"];
 const IDENTITIES = ["校级干部", "班级干部", "社团干部", "校园代理", "无干部身份"];
 const INTERACTIONS = ["作业提交度高", "出勤率高", "出勤率预警", "作业打卡预警", "失联"];
 const TESTS = { entrance: "入学测试", monthly: "月考成绩", stage: "阶段测试成绩", mock: "全真模考成绩" };
-const MOVEMENTS = ["正常无异动", "退费异动", "已退费"];
+/* 异动管控标签（可多选，2026-12-01 用户指定 7 项） */
+const MOVEMENTS = ["正常无异动", "出勤风险", "作业打卡风险", "失联", "学习配合度低", "退费异动", "已退费"];
+const MV_CLS = { "正常无异动": "tag-ok", "退费异动": "tag-warn", "已退费": "tag-danger", "出勤风险": "tag-warn", "作业打卡风险": "tag-warn", "失联": "tag-danger", "学习配合度低": "tag-warn" };
+const MV_RISK = ["出勤风险", "作业打卡风险", "失联", "学习配合度低"];
 
 /* ---------- 考研科目满分 / 目标分数 / 备考阶段 ---------- */
 /* 公共课满分：政治 100 / 英语 100 / 数学 150；专业课 150 / 300 / 400（按所选满分制） */
@@ -585,6 +606,33 @@ function bandOf(ratio) {
   return { key: "alert", label: "薄弱预警", cls: "b-alert", text: "严重低于目标，需优先安排一对一学情诊断与基础重建，重新制定该科阶段计划并加密跟踪。" };
 }
 
+/* ---------- 转续看板标签：多选数组 + 旧单值数据兼容（2026-12-01） ---------- */
+/* 云端历史 107 条记录里 identity / interaction / movement 是单个字符串；
+   改多选后存为 identities / interactions / movements 数组，读取统一走 xxxOf() 向下兼容。 */
+function splitTags(v) {
+  if (Array.isArray(v)) return v.map(function (x) { return String(x == null ? "" : x).trim(); }).filter(Boolean);
+  return String(v == null ? "" : v).split(/[、,，;；\/|]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+}
+function identitiesOf(ref) { const r = ref || {}; return r.identities ? splitTags(r.identities) : splitTags(r.identity); }
+function interactionsOf(ref) { const r = ref || {}; return r.interactions ? splitTags(r.interactions) : splitTags(r.interaction); }
+function movementsOf(ref) {
+  const r = ref || {};
+  const a = r.movements ? splitTags(r.movements) : splitTags(r.movement);
+  return a.length ? a : ["正常无异动"];
+}
+function tagsText(ref, kind) {
+  const a = kind === "identity" ? identitiesOf(ref) : kind === "interaction" ? interactionsOf(ref) : movementsOf(ref);
+  return a.join("、");
+}
+/* 写入时数组与单值字段同步维护，方便旧版页面/合并导入按列名读取 */
+function setTags(ref, kind, arr) {
+  const a = splitTags(arr), txt = a.join("、");
+  if (kind === "identity") { ref.identities = a; ref.identity = txt; }
+  else if (kind === "interaction") { ref.interactions = a; ref.interaction = txt; }
+  else { ref.movements = a; ref.movement = txt; }
+}
+function isRefunded(r) { return movementsOf(r && r.referral).indexOf("已退费") >= 0; }
+
 /* 转介绍分层评分规则 */
 const ID_SCORE = { "校级干部": 5, "校园代理": 4, "班级干部": 4, "社团干部": 3, "无干部身份": 1 };
 const ACT_SCORE = { "作业提交度高": 4, "出勤率高": 3, "出勤率预警": 2, "作业打卡预警": 1, "失联": 0 };
@@ -592,10 +640,21 @@ function peerScore(n) { n = parseInt(n, 10) || 0; if (n >= 5) return 4; if (n >=
 const LAYER_RULE = { S: { min: 16, label: "S级·重点层", cls: "layer-S" }, A: { min: 11, label: "A级·潜力层", cls: "layer-A" }, B: { min: 6, label: "B级·培养层", cls: "layer-B" }, C: { min: 0, label: "C级·观察层", cls: "layer-C" } };
 function computeLayer(ref) {
   ref = ref || {};
-  const s = (ID_SCORE[ref.identity] || 0) + (parseInt(ref.tickets, 10) || 0) + (ACT_SCORE[ref.interaction] || 0) + peerScore(ref.peers);
+  /* 多选取各项最高分：与单选行为一致，多选多个好标签不会反而降分；风险标签由风险清单单独管控 */
+  const maxOf = function (arr, map) {
+    let m = 0;
+    arr.forEach(function (v) { m = Math.max(m, map[v] || 0); });
+    return m;
+  };
+  const ids = identitiesOf(ref), its = interactionsOf(ref);
+  const tickets = parseInt(ref.tickets, 10) || 0;
+  const s = maxOf(ids, ID_SCORE) + tickets + maxOf(its, ACT_SCORE) + peerScore(ref.peers);
   let key = "C";
   if (s >= LAYER_RULE.S.min) key = "S"; else if (s >= LAYER_RULE.A.min) key = "A"; else if (s >= LAYER_RULE.B.min) key = "B";
-  return { score: s, key: key, label: LAYER_RULE[key].label, cls: LAYER_RULE[key].cls };
+  /* 用户规则：学员身份含「校园代理」且推荐工单为 0 / 未填时，不进入重点层(S)及潜力层(A) */
+  const capped = ids.indexOf("校园代理") >= 0 && tickets === 0 && (key === "S" || key === "A");
+  if (capped) key = "B";
+  return { score: s, key: key, label: LAYER_RULE[key].label, cls: LAYER_RULE[key].cls, capped: capped };
 }
 
 /* ---------- 工具 ---------- */
@@ -754,7 +813,7 @@ function emptyRec(owner) {
     basic: { name: "", sid: "", studentPhone: "", season: "", enrollDate: "", project: "", course: "", subjects: [], proCourse: "", amount: "", consultant: "", proTutor: "", gender: "", idCard: "", origin: "", undergradCollege: "", boarding: "", cet4: "", cet6: "", undergrad: "", major: "", targetSchool: "", targetMajor: "", parentWechat: "否", targetScores: { political: "", english: "", math: "", pro: "", proFull: "150" } },
     tests: { entrance: [], monthly: [], stage: [], mock: [] },
     testFull: { entrance: { political: 100, english: 100, math: 150 }, monthly: { political: 100, english: 100, math: 150 }, stage: { political: 100, english: 100, math: 150 }, mock: { political: 100, english: 100, math: 150 } },
-    referral: { identity: "", tickets: "", interaction: "", peers: "", movement: "正常无异动", refund: { time: "", amount: "", reason: "", confirmed: false } },
+    referral: { identities: [], interactions: [], movements: ["正常无异动"], identity: "", interaction: "", movement: "正常无异动", tickets: "", peers: "", refund: { time: "", amount: "", reason: "", confirmed: false } },
     notes: [],
     createdAt: Date.now(),
     updatedAt: Date.now()
@@ -2106,25 +2165,45 @@ function openTestEntryModal(testKey, rec) {
 }
 
 /* ---------- 模块三：转续看板 ---------- */
-function isRefunded(r) { return (r.referral || {}).movement === "已退费"; }
-function movementTag(mv) {
-  if (mv === "退费异动") return '<span class="tag tag-warn">退费异动</span>';
-  if (mv === "已退费") return '<span class="tag tag-danger">已退费</span>';
-  if (mv === "正常无异动") return '<span class="tag tag-ok">正常无异动</span>';
-  return '<span class="tag tag-ok">正常无异动</span>';
+/* isRefunded / movementsOf 等见「转续看板标签」工具区（支持多选数组 + 旧单值兼容） */
+/* 风险标签 = 互动性里的失联/预警 + 异动管控里的风险类标签 */
+function riskTagsOf(ref) {
+  const its = interactionsOf(ref).filter(function (v) { return v === "失联" || v.indexOf("预警") >= 0; });
+  const mvs = movementsOf(ref).filter(function (v) { return MV_RISK.indexOf(v) >= 0; });
+  return its.concat(mvs);
+}
+function movementTagHTML(ref) {
+  const mvs = movementsOf(ref);
+  return (mvs.length ? mvs : ["正常无异动"]).map(function (mv) {
+    return '<span class="tag ' + (MV_CLS[mv] || "tag-warn") + '">' + esc(mv) + "</span>";
+  }).join(" ");
+}
+function interactionTagHTML(ref) {
+  const its = interactionsOf(ref);
+  if (!its.length) return "—";
+  return its.map(function (v) {
+    const cls = v === "失联" ? "tag-danger" : v.indexOf("预警") >= 0 ? "tag-warn" : "tag-ok";
+    return '<span class="tag ' + cls + '">' + esc(v) + "</span>";
+  }).join(" ");
+}
+function identityCellHTML(ref) {
+  const ids = identitiesOf(ref);
+  if (!ids.length) return "—";
+  return ids.map(function (v) { return '<span class="tag tag-id">' + esc(v) + "</span>"; }).join(" ");
 }
 function referralRowHTML(r) {
   const f = r.referral || {};
   const L = computeLayer(f);
+  const tk = (f.tickets === "" || f.tickets == null) ? "—" : f.tickets;
   return "<tr>" +
     "<td>" + esc(r.basic.name) + "</td><td>" + esc(r.basic.sid) + "</td>" +
     (S.role !== "teacher" ? "<td>" + esc(r.owner) + "</td>" : "") +
-    "<td>" + esc(f.identity || "—") + "</td>" +
-    '<td class="num">' + esc(f.tickets || "—") + "</td>" +
-    "<td>" + (f.interaction ? '<span class="tag ' + (f.interaction === "失联" ? "tag-danger" : f.interaction.indexOf("预警") >= 0 ? "tag-warn" : "tag-ok") + '">' + esc(f.interaction) + "</span>" : "—") + "</td>" +
+    "<td>" + identityCellHTML(f) + "</td>" +
+    '<td class="num">' + esc(tk) + "</td>" +
+    "<td>" + interactionTagHTML(f) + "</td>" +
     '<td class="num">' + esc(f.peers || "—") + "</td>" +
-    "<td>" + movementTag(f.movement) + "</td>" +
-    '<td><span class="tag ' + L.cls + '">' + L.label + " · " + L.score + "分</span></td>" +
+    "<td>" + movementTagHTML(f) + "</td>" +
+    '<td><span class="tag ' + L.cls + '"' + (L.capped ? ' title="含「校园代理」且推荐工单为 0：按规则不进入重点层 / 潜力层"' : "") + ">" + L.label + " · " + L.score + "分</span></td>" +
     '<td class="actions">' + (canEditRec(r) ? '<button class="mini primary" data-ref="' + r.id + '">✎ 修改标签</button>' : '<span class="muted">只读</span>') + "</td></tr>";
 }
 function renderReferral() {
@@ -2139,58 +2218,128 @@ function renderReferral() {
     '<div class="legend-item ' + LAYER_RULE.A.cls + '"><b>' + cnt.A + "</b> " + LAYER_RULE.A.label + "</div>" +
     '<div class="legend-item ' + LAYER_RULE.B.cls + '"><b>' + cnt.B + "</b> " + LAYER_RULE.B.label + "</div>" +
     '<div class="legend-item ' + LAYER_RULE.C.cls + '"><b>' + cnt.C + "</b> " + LAYER_RULE.C.label + "</div>" +
-    '<div class="legend-note">分层标准（系统自动判定）：总分 = 身份分（校级5/校园代理4/班级4/社团3/无1） + 推荐工单数(1-10) + 互动分（作业提交度高4/出勤率高3/出勤率预警2/作业打卡预警1/失联0） + 身边考研人数分（≥5人4分/3-4人3分/1-2人1分）<br>S级≥16分 · A级11-15分 · B级6-10分 · C级≤5分。标签更新后分层自动刷新，无需手工归类。<br>异动管控说明：标记「已退费」需二次核实确认，确认后该学员自动转入「模块四 · 退费学员档案」进行退费信息登记。</div></div>' +
+    '<div class="legend-note">分层标准（系统自动判定）：总分 = 身份分（校级5/校园代理4/班级4/社团3/无1） + 推荐工单数(0-10) + 互动分（作业提交度高4/出勤率高3/出勤率预警2/作业打卡预警1/失联0） + 身边考研人数分（≥5人4分/3-4人3分/1-2人1分）<br>S级≥16分 · A级11-15分 · B级6-10分 · C级≤5分。标签更新后分层自动刷新，无需手工归类。<br><b>多选计分：</b>学员身份 / 互动性 / 异动管控均可勾选多个标签，身份分与互动分按所选标签中的<b>最高分</b>计（多选好标签不会反而降分），风险标签另在下方风险清单单独管控。<br><b>重点规则：</b>学员身份含「校园代理」且推荐工单为 0（或未填）时，该学员<b>不进入 S 级·重点层与 A 级·潜力层</b>（最高记为 B 级·培养层）。<br>异动管控标签（正常无异动 / 出勤风险 / 作业打卡风险 / 失联 / 学习配合度低 / 退费异动 / 已退费）可多选；「正常无异动」与其它标签互斥。勾选「已退费」需二次核实确认，确认后该学员自动转入「模块四 · 退费学员档案」并打开退费信息登记。</div></div>' +
     '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>学生姓名</th><th>学员编号</th>' +
     (S.role !== "teacher" ? "<th>负责学管</th>" : "") +
     "<th>学员身份</th><th>推荐工单数</th><th>互动性</th><th>身边同学考研人数</th><th>异动管控</th><th>转介绍分层</th><th class=\"sticky-right\">操作</th></tr></thead><tbody>" +
     (list.map(referralRowHTML).join("") || '<tr><td colspan="' + (S.role !== "teacher" ? 10 : 9) + '" class="empty">暂无数据</td></tr>') +
     "</tbody></table></div>" +
-    '<div class="riskbox"><h4>⚠ 风险学员（失联 / 双预警）</h4><div id="riskList">' +
-    (list.filter(function (r) { const it = (r.referral || {}).interaction || ""; return it === "失联" || it.indexOf("预警") >= 0; }).map(function (r) { return '<span class="tag tag-danger">' + esc(r.basic.name) + "（" + esc(r.basic.sid) + " · " + esc(r.owner) + "：" + esc(r.referral.interaction) + "）</span>"; }).join(" ") || '<span class="muted">暂无</span>') +
+    '<div class="riskbox"><h4>⚠ 风险学员（互动预警 / 异动风险标签）</h4><div id="riskList">' +
+    (list.map(function (r) { return { r: r, tags: riskTagsOf(r.referral) }; })
+      .filter(function (x) { return x.tags.length > 0; })
+      .map(function (x) { return '<span class="tag tag-danger">' + esc(x.r.basic.name) + "（" + esc(x.r.basic.sid) + " · " + esc(x.r.owner) + "：" + esc(x.tags.join("、")) + "）</span>"; }).join(" ") || '<span class="muted">暂无</span>') +
     "</div></div>";
   bindFilterBar();
   document.getElementById("btnExport3").onclick = function () { exportReferral(list); };
   document.querySelectorAll("[data-ref]").forEach(function (b) { b.onclick = function () { openReferralModal(S.students.find(function (x) { return x.id === b.dataset.ref; })); }; });
 }
 
+/* ---------- 通用多选下拉：触发条 + 复选框浮层（2026-12-01） ---------- */
+function mpickHTML(id, label, opts, sel, extra) {
+  const chosen = splitTags(sel);
+  const chips = chosen.length
+    ? chosen.map(function (v) { return '<span class="mpick-chip">' + esc(v) + '</span>'; }).join("")
+    : '<span class="mpick-ph">— 点击选择（可多选）—</span>';
+  return '<div class="mpick" data-mpick="' + id + '">' +
+    '<label>' + esc(label) + '</label>' +
+    '<div class="mpick-box">' +
+    '<div class="mpick-trigger" id="' + id + '_t">' + chips + '<span class="mpick-caret">▾</span></div>' +
+    '<div class="mpick-panel" id="' + id + '_p" style="display:none">' +
+      opts.map(function (v) {
+        const on = chosen.indexOf(v) >= 0;
+        return '<label class="mpick-opt' + (on ? ' is-checked' : '') + (v === "已退费" ? ' is-critical' : '') + '">' +
+          '<input type="checkbox" value="' + esc(v) + '"' + (on ? ' checked' : '') + '><span>' + esc(v) + '</span></label>';
+      }).join("") +
+    '</div></div>' + (extra || '') + '</div>';
+}
+function mpickValues(id) {
+  const p = document.getElementById(id + "_p");
+  if (!p) return [];
+  return Array.prototype.slice.call(p.querySelectorAll("input:checked")).map(function (c) { return c.value; });
+}
+function mpickRefresh(id) {
+  const t = document.getElementById(id + "_t"), p = document.getElementById(id + "_p");
+  if (!t || !p) return;
+  const vals = mpickValues(id);
+  t.innerHTML = (vals.length ? vals.map(function (v) { return '<span class="mpick-chip">' + esc(v) + '</span>'; }).join("") : '<span class="mpick-ph">— 点击选择（可多选）—</span>') + '<span class="mpick-caret">▾</span>';
+  Array.prototype.slice.call(p.querySelectorAll(".mpick-opt")).forEach(function (l) {
+    l.classList.toggle("is-checked", l.querySelector("input").checked);
+  });
+}
+function bindMPick(id, exclusiveNormal) {
+  const t = document.getElementById(id + "_t"), p = document.getElementById(id + "_p");
+  if (!t || !p) return;
+  t.onclick = function (e) {
+    e.stopPropagation();
+    const willOpen = p.style.display === "none";
+    document.querySelectorAll(".mpick-panel").forEach(function (x) { x.style.display = "none"; });
+    p.style.display = willOpen ? "grid" : "none";
+  };
+  p.addEventListener("click", function (e) { e.stopPropagation(); });
+  p.addEventListener("change", function (e) {
+    const cb = e.target;
+    if (!cb || cb.type !== "checkbox") return;
+    if (exclusiveNormal && cb.checked) {
+      const all = Array.prototype.slice.call(p.querySelectorAll("input"));
+      if (cb.value === "正常无异动") all.forEach(function (x) { if (x !== cb) x.checked = false; });
+      else all.forEach(function (x) { if (x.value === "正常无异动") x.checked = false; });
+    }
+    mpickRefresh(id);
+  });
+}
+/* 点击面板外任意处收起全部多选下拉 */
+document.addEventListener("click", function () {
+  document.querySelectorAll(".mpick-panel").forEach(function (x) { x.style.display = "none"; });
+});
+
 function openReferralModal(rec) {
-  const f = JSON.parse(JSON.stringify(rec.referral || {}));
-  const idOpts = IDENTITIES.map(function (x) { return '<option value="' + esc(x) + '"' + (f.identity === x ? " selected" : "") + ">" + esc(x) + "</option>"; }).join("");
-  const tkOpts = '<option value="">— 请选择 —</option>' + Array.from({ length: 10 }, function (_, i) { return '<option value="' + (i + 1) + '"' + (String(f.tickets) === String(i + 1) ? " selected" : "") + ">" + (i + 1) + " 个</option>"; }).join("");
-  const itOpts = INTERACTIONS.map(function (x) { return '<option value="' + esc(x) + '"' + (f.interaction === x ? " selected" : "") + ">" + esc(x) + "</option>"; }).join("");
-  const mvOpts = MOVEMENTS.map(function (x) { return '<option value="' + esc(x) + '"' + ((f.movement || "正常无异动") === x ? " selected" : "") + ">" + esc(x) + "</option>"; }).join("");
+  const f = rec.referral || {};
+  const idSel = identitiesOf(f), itSel = interactionsOf(f), mvSel = movementsOf(f);
+  const tkOpts = '<option value="">— 请选择 —</option>' + Array.from({ length: 11 }, function (_, i) {
+    return '<option value="' + i + '"' + (String(f.tickets) === String(i) ? " selected" : "") + '>' + i + '</option>';
+  }).join("");
   openModal('<h3>转续看板 · ' + esc(rec.basic.name) + "（" + esc(rec.basic.sid) + "）</h3>" +
     '<div class="form">' +
     '<div class="frow">' +
-    '<div><label>学员身份 *</label><select id="rfIdentity">' + idOpts + "</select></div>" +
-    '<div><label>推荐工单数量（1-10）</label><select id="rfTickets">' + tkOpts + "</select></div>" +
+    '<div><label>推荐工单数量（0-10）</label><select id="rfTickets">' + tkOpts + "</select></div>" +
     '<div><label>身边同学考研人数 *</label><input id="rfPeers" type="number" min="0" value="' + esc(f.peers) + '"></div></div>' +
-    '<div class="frow1"><label>互动性 *</label><select id="rfInteraction">' + itOpts + "</select></div>" +
-    '<div class="frow1"><label>异动管控</label><select id="rfMovement">' + mvOpts + "</select><div class=\"hintbox\">选择「已退费」保存时需再次确认学员真实已退费；确认后该学员从模块一 / 二 / 三移出，自动转入模块四 · 退费学员档案（如需恢复可在模块四撤销退费）</div></div>" +
-    '<div class="hint">保存后系统将按统一标准自动刷新转介绍分层（身份分 + 工单数 + 互动分 + 考研人数分）。</div>' +
+    mpickHTML("rfId", "学员身份 *（可多选）", IDENTITIES, idSel) +
+    mpickHTML("rfIt", "互动性 *（可多选）", INTERACTIONS, itSel) +
+    mpickHTML("rfMv", "异动管控（可多选）", MOVEMENTS, mvSel,
+      '<div class="hintbox">标签可多选；「正常无异动」与其它标签互斥。勾选「已退费」保存时需再次核实确认，确认后该学员从模块一 / 二 / 三移出，自动转入「模块四 · 退费学员档案」并打开退费信息登记（如需恢复可在模块四撤销退费）。</div>') +
+    '<div class="hint">保存后系统将按统一标准自动刷新转介绍分层：身份分（取所选最高）+ 推荐工单数 + 互动分（取所选最高）+ 考研人数分；身份含「校园代理」且推荐工单为 0 时不进入重点层 / 潜力层。</div>' +
     "</div>" +
     '<div class="modal-foot"><button class="primary" id="rfSave">保存</button><button id="rfCancel">取消</button></div>');
   document.getElementById("rfCancel").onclick = closeModal;
+  bindMPick("rfId"); bindMPick("rfIt"); bindMPick("rfMv", true);
   document.getElementById("rfSave").onclick = async function () {
-    const identity = document.getElementById("rfIdentity").value;
-    const interaction = document.getElementById("rfInteraction").value;
+    const identities = mpickValues("rfId");
+    const interactions = mpickValues("rfIt");
+    let movements = mpickValues("rfMv");
+    if (!movements.length) movements = ["正常无异动"];
     const peers = document.getElementById("rfPeers").value;
-    if (!identity || !interaction || peers === "") { toast("学员身份、互动性、身边考研人数为必填", "err"); return; }
-    const movement = document.getElementById("rfMovement").value || "正常无异动";
-    if (movement === "已退费" && !isRefunded(rec)) {
+    const tickets = document.getElementById("rfTickets").value;
+    if (!identities.length || !interactions.length || peers === "") { toast("学员身份、互动性、身边考研人数为必填", "err"); return; }
+    const nowRefunded = movements.indexOf("已退费") >= 0;
+    if (nowRefunded && !isRefunded(rec)) {
       const ok2 = confirm("【退费核实 · 再次确认】\n\n请核实学员「" + rec.basic.name + "（" + rec.basic.sid + "）」是否真实已退费。\n\n确认后该学员将从「我的学员 · 基础信息」「学员学情信息」「转续看板」中移出，自动转入「模块四 · 退费学员档案」，并需补充退费时间 / 退费金额 / 退费原因。\n\n是否确认该学员已真实退费？");
-      if (!ok2) { toast("未通过退费核实确认，请将异动管控改为其他选项后再保存", "err"); return; }
+      if (!ok2) { toast("未通过退费核实确认，请取消「已退费」标签后再保存", "err"); return; }
     }
     const oldRefund = (rec.referral || {}).refund || {};
-    const refund = movement === "已退费"
+    const refund = nowRefunded
       ? { time: oldRefund.time || today(), amount: oldRefund.amount || "", reason: oldRefund.reason || "", confirmed: true }
       : { time: "", amount: "", reason: "", confirmed: false };
-    rec.referral = { identity: identity, tickets: document.getElementById("rfTickets").value, interaction: interaction, peers: peers, movement: movement, refund: refund };
+    rec.referral = {
+      identities: identities, interactions: interactions, movements: movements,
+      identity: identities.join("、"), interaction: interactions.join("、"), movement: movements.join("、"),
+      tickets: tickets, peers: peers, refund: refund
+    };
     closeModal();
     await upsertRec(rec);
-    if (movement === "已退费") {
+    if (nowRefunded) {
       toast("已确认退费，「" + rec.basic.name + "」已转入模块四 · 退费学员档案，请补充退费信息", "ok");
       switchTab("refund");
+      openRefundModal(rec);   // 确认后直接弹出退费信息登记，形成闭环
     } else {
       const L = computeLayer(rec.referral);
       toast("已保存，学员分层自动更新为：" + L.label, "ok");
@@ -2250,7 +2399,8 @@ function openRefundModal(rec) {
   document.getElementById("rdRevert").onclick = async function () {
     if (!confirm("【撤销退费 · 再次确认】\n\n确认将「" + rec.basic.name + "（" + rec.basic.sid + "）」恢复为在读学员吗？\n\n恢复后该学员将重新出现在模块一「我的学员」、模块二学情看板与模块三转续看板，已登记的退费时间 / 金额 / 原因将被清空。\n\n是否确认撤销退费？")) return;
     rec.referral = rec.referral || {};
-    rec.referral.movement = "正常无异动";
+    const left = movementsOf(rec.referral).filter(function (v) { return v !== "已退费"; });
+    setTags(rec.referral, "movement", left.length ? left : ["正常无异动"]);   // 保留其它风险标签，仅去掉已退费
     rec.referral.refund = { time: "", amount: "", reason: "", confirmed: false };
     closeModal();
     await upsertRec(rec);
@@ -2259,7 +2409,8 @@ function openRefundModal(rec) {
   };
   document.getElementById("rdSave").onclick = async function () {
     rec.referral = rec.referral || {};
-    rec.referral.movement = "已退费";
+    const keepMv = movementsOf(rec.referral).filter(function (v) { return v !== "正常无异动"; });
+    setTags(rec.referral, "movement", keepMv.indexOf("已退费") >= 0 ? keepMv : keepMv.concat(["已退费"]));
     rec.referral.refund = { time: document.getElementById("rdTime").value, amount: document.getElementById("rdAmount").value, reason: document.getElementById("rdReason").value.trim(), confirmed: true };
     closeModal();
     await upsertRec(rec);
@@ -2273,7 +2424,7 @@ function renderOverview() {
   const active = all.filter(function (r) { return !isRefunded(r); });
   const byTeam = {};
   Object.keys(TEAMS).forEach(function (t) { byTeam[t] = active.filter(function (r) { return r.team === t; }); });
-  const risk = active.filter(function (r) { return r.referral && r.referral.interaction === "失联"; });
+  const risk = active.filter(function (r) { const f = r.referral || {}; return interactionsOf(f).indexOf("失联") >= 0 || movementsOf(f).indexOf("失联") >= 0; });
   const refunded = all.filter(function (r) { return isRefunded(r); });
   const refundAmt = refunded.reduce(function (s, r) { const v = parseFloat(((r.referral || {}).refund || {}).amount); return s + (isNaN(v) ? 0 : v); }, 0);
   const wechatAdded = active.filter(function (r) { return r.basic.parentWechat === "是"; }).length;
@@ -2424,7 +2575,7 @@ function exportReferral(list) {
   list.forEach(function (r) {
     const L = computeLayer(r.referral);
     const f = r.referral || {};
-    rows.push([r.basic.name, r.basic.sid, r.owner, f.identity, f.tickets, f.interaction, f.peers, f.movement || "正常无异动", L.label, L.score]);
+    rows.push([r.basic.name, r.basic.sid, r.owner, tagsText(f, "identity"), f.tickets, tagsText(f, "interaction"), f.peers, tagsText(f, "movement"), L.label, L.score]);
   });
   requireXLSX().then(function () { saveSheet([{ name: "转续看板", rows: rows }], "转续看板_" + today() + ".xlsx"); toast("已导出", "ok"); }, function (e) { toast(e.message, "err"); });
 }
@@ -2448,7 +2599,7 @@ function exportAllBackup(list) {
       (r.tests[k] || []).forEach(function (e) { tRows.push([b.name, b.sid, r.owner, TESTS[k], e.date, e.political, e.english, e.math]); });
     });
     const L = computeLayer(r.referral); const f = r.referral || {};
-    rRows.push([b.name, b.sid, r.owner, f.identity, f.tickets, f.interaction, f.peers, f.movement || "正常无异动", L.label, L.score]);
+    rRows.push([b.name, b.sid, r.owner, tagsText(f, "identity"), f.tickets, tagsText(f, "interaction"), f.peers, tagsText(f, "movement"), L.label, L.score]);
     if (isRefunded(r)) {
       const rf = f.refund || {};
       dRows.push([b.name, b.sid, r.owner, b.amount, rf.time, rf.amount, rf.reason]);
@@ -2640,7 +2791,15 @@ async function adminMergeExcel(file) {
           const sid = String(pick(row, ["学员编号"])).trim();
           const rec = S.students.find(function (r) { return String(r.basic.sid).trim() === sid; });
           if (!rec) { skip++; continue; }
-          rec.referral = { identity: String(pick(row, ["学员身份"])), tickets: String(pick(row, ["推荐工单数量"])), interaction: String(pick(row, ["互动性"])), peers: String(pick(row, ["身边同学考研人数"])), movement: String(pick(row, ["异动管控"]) || "正常无异动"), refund: (String(pick(row, ["异动管控"])) === "已退费" ? { time: String(pick(row, ["退费时间"])), amount: String(pick(row, ["退费金额"])), reason: String(pick(row, ["退费原因"])), confirmed: true } : { time: "", amount: "", reason: "", confirmed: false }) };
+          const mvCell = pick(row, ["异动管控"]);
+          const mvArr = splitTags(mvCell);
+          if (!mvArr.length) mvArr.push("正常无异动");
+          rec.referral = {
+            identities: splitTags(pick(row, ["学员身份"])), interactions: splitTags(pick(row, ["互动性"])), movements: mvArr,
+            identity: String(pick(row, ["学员身份"])), interaction: String(pick(row, ["互动性"])), movement: mvArr.join("、"),
+            tickets: String(pick(row, ["推荐工单数量"])), peers: String(pick(row, ["身边同学考研人数"])),
+            refund: (mvArr.indexOf("已退费") >= 0 ? { time: String(pick(row, ["退费时间"])), amount: String(pick(row, ["退费金额"])), reason: String(pick(row, ["退费原因"])), confirmed: true } : { time: "", amount: "", reason: "", confirmed: false })
+          };
           rec.updatedAt = Date.now();
           await Store.save(rec);
         }
