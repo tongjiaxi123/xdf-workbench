@@ -494,9 +494,11 @@ const WUYOU_COURSES = [
   "理工无忧 1 班",
   "沈航无忧 1 班", "沈航无忧 2 班", "沈航无忧 3 班",
   "沈大无忧 1 班",
+  "辽大无忧 1 班",
   "沈师校内 1 班",
   "沈师 2 班（西医）",
   "沈北 pro1 班",
+  "皇姑 pro1 班", "皇姑 pro2 班",
   "沈师3 班（营地）",
   "杏林无忧1 班", "杏林无忧 2 班", "杏林无忧 3 班"
 ];
@@ -1538,7 +1540,7 @@ function openBasicModal(rec) {
     '<div><label>报名项目</label><select id="fmProject">' + projectOpts + "</select></div>" +
     '<div><label>报名课程</label><select id="fmCourse">' + courseOptionsHTML(curProject, b.course) + "</select></div>" +
     '<div><label>报名金额（¥）</label><input id="fmAmount" type="number" min="0" value="' + esc(b.amount) + '"></div></div>' +
-    '<div class="frow1"><div class="hintbox" style="margin-bottom:0">选择「报名项目」后，「报名课程」会自动列出对应班次：集训营 12 个班 / 无忧走读 23 个班；切换项目会重新列出班次。</div></div>' +
+    '<div class="frow1"><div class="hintbox" style="margin-bottom:0">选择「报名项目」后，「报名课程」会自动列出对应班次：集训营 ' + CAMP_COURSES.length + ' 个班 / 无忧走读 ' + WUYOU_COURSES.length + ' 个班；切换项目会重新列出班次。</div></div>' +
     '<div class="frow1"><label>报名科目（政治 / 英语 / 数学 / 专业课 四维组合下拉选择）</label><select id="fmSubjects"><option value="">— 请选择科目组合 —</option>' + comboOpts + "</select></div>" +
     '<div class="frow1" id="fmTSWrap"><label>各科目目标分数（随报名科目自动联动 · 手动填写，用于学情诊断报告的目标对比）</label>' +
     '<div class="tscore-grid" id="fmTSGrid"></div>' +
