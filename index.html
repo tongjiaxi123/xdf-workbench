@@ -1956,7 +1956,7 @@ function basicVal(v) {
 async function importBasicExcel(file, owner, done) {
   const items = [];
   const LABELS = { studentPhone: "学生电话", proTutor: "专业课学管", consultant: "收款顾问", amount: "报名金额", enrollDate: "报名时间", season: "考季", course: "报名课程", project: "报名项目", subjects: "报名科目", cet4: "四级成绩", cet6: "六级成绩", undergrad: "本科院校", major: "本科专业", targetSchool: "目标院校", targetMajor: "目标专业", gender: "性别", idCard: "身份证号", origin: "生源地", undergradCollege: "本科学院" };
-  let okN = 0, newN = 0, skipN = 0;
+  let okN = 0, newN = 0, skipN = 0, dupN = 0;
   try {
     const wb = await readWorkbook(file);
     const scope = batchScope();
@@ -2007,25 +2007,46 @@ async function importBasicExcel(file, owner, done) {
         if (!rawName && !sid) continue;
         const item = { sheet: sn, line: r + 1, name: rawName || "（空）", sid: sid || "—", matched: "", ok: false, created: false, msg: "" };
         const nameC = cleanStudentName(rawName);
-        let rec = null, how = "";
+        let rec = null;
+        /* 查重①：学员编号命中 → 一律视为重复学员，不导入（含编号相同但姓名不同的可疑行） */
         if (sid) {
           const key = sidNum(sid);
-          rec = scope.find(function (x) { return sidNum(x.basic.sid) === key; }) || null;
-          if (rec) how = "编号";
+          const hit = scope.find(function (x) { return sidNum(x.basic.sid) === key; });
+          if (hit) {
+            item.dup = true;
+            item.matched = hit.basic.name + "（" + hit.basic.sid + "）";
+            item.msg = (nameC && cleanStudentName(hit.basic.name) !== nameC)
+              ? "重复学员：编号已存在但姓名不一致（该编号属于「" + hit.basic.name + "」），未导入，请核对"
+              : "重复学员：工作台已存在「姓名 + 学员编号」一致的学员，未重复导入";
+            items.push(item); dupN++; continue;
+          }
         }
-        if (!rec && nameC) {
+        /* 查重②：该行无编号或编号未命中时，按姓名查重（姓名后缀已自动去除） */
+        if (nameC) {
           const cands = scope.filter(function (x) { return cleanStudentName(x.basic.name) === nameC; });
-          if (cands.length === 1) { rec = cands[0]; how = "姓名"; }
-          else if (cands.length > 1) { item.msg = "工作台有 " + cands.length + " 名同名学员且编号未匹配到，请核对编号后重试"; items.push(item); skipN++; continue; }
+          if (cands.length === 1) {
+            const ex = cands[0];
+            item.dup = true;
+            item.matched = ex.basic.name + "（" + ex.basic.sid + "）";
+            item.msg = sid
+              ? "重复学员：工作台已有同名学员「" + ex.basic.name + "」（档案编号 " + (ex.basic.sid || "—") + " 与文件编号 " + sid + " 不一致），未导入，请核对编号"
+              : "重复学员：工作台已有同名学员且该行无学员编号，未导入";
+            items.push(item); dupN++; continue;
+          }
+          if (cands.length > 1) {
+            item.dup = true;
+            item.msg = "重复学员：工作台已有 " + cands.length + " 名同名学员，未导入，请核对学员编号";
+            items.push(item); dupN++; continue;
+          }
         }
-        if (!rec) {
-          if (!sid) { item.msg = "未匹配到在读学员且该行无学员编号，已跳过（请手动新增后再次导入）"; items.push(item); skipN++; continue; }
-          rec = emptyRec(owner);
-          rec.basic.name = nameC || sid;
-          rec.basic.sid = sid;
-          S.students.push(rec);
-          how = "新增";
-        }
+        /* 未命中任何已有学员：无编号跳过；有编号自动新增 */
+        if (!sid) { item.msg = "未匹配到在读学员且该行无学员编号，已跳过（请手动新增后再次导入）"; items.push(item); skipN++; continue; }
+        rec = emptyRec(owner);
+        rec.basic.name = nameC || sid;
+        rec.basic.sid = sid;
+        S.students.push(rec);
+        scope.push(rec);
+        newN++;
         const applied = [];
         const put = function (key, val) {
           if (!val) return;
@@ -2052,29 +2073,25 @@ async function importBasicExcel(file, owner, done) {
         if (!rec.basic.season) { const se = parseSeasonCell(get("season")); if (se) { rec.basic.season = se; applied.push("season"); } }
         if (!rec.basic.course) { const co = normalizeCourseCell(get("course")); if (co) { rec.basic.course = co; applied.push("course"); const pj = deriveProjectFromClass(co); if (!rec.basic.project && pj) { rec.basic.project = pj; applied.push("project"); } } }
         if (!rec.basic.subjects || !rec.basic.subjects.length) { const subs = parseSubjectsCell(get("subjects")); if (subs.length) { rec.basic.subjects = subs; applied.push("subjects"); } }
-        if (how === "编号" && nameC && cleanStudentName(rec.basic.name) !== nameC) {
-          item.msg = "按学员编号匹配（文件姓名「" + nameC + "」与档案姓名「" + rec.basic.name + "」不一致）";
-        }
         if (!rec.team) rec.team = TEAM_OF[rec.owner] || rec.team || "";
         rec.updatedAt = Date.now();
         await Store.save(rec);
-        if (how === "新增") { scope.push(rec); newN++; }
         okN++;
         item.ok = true;
-        item.created = how === "新增";
-        item.matched = rec.basic.name + "（" + rec.basic.sid + "）" + (how === "新增" ? " · 新增档案" : " · 按" + how + "匹配");
-        if (!item.msg) item.msg = applied.length ? "已写入 " + applied.length + " 项：" + applied.map(function (k) { return LABELS[k] || k; }).join("、") : "匹配到学员，文件中该行无可写入的识别信息";
-        else if (applied.length) item.msg += "；已写入 " + applied.length + " 项";
+        item.created = true;
+        item.matched = rec.basic.name + "（" + rec.basic.sid + "） · 新增档案";
+        if (!item.msg) item.msg = applied.length ? "已写入 " + applied.length + " 项：" + applied.map(function (k) { return LABELS[k] || k; }).join("、") : "文件中该行无可写入的识别信息";
+        else item.msg += "；共写入 " + applied.length + " 项";
         items.push(item);
       }
     }
     renderTab();
-    toast("基础信息导入完成：新增 " + newN + " 条，更新 " + (okN - newN) + " 条，跳过 " + skipN + " 条", "ok");
+    toast("基础信息导入完成：新增 " + newN + " 条，重复跳过 " + dupN + " 条，其它跳过 " + skipN + " 条", "ok");
   } catch (e) {
     toast("导入失败：" + e.message, "err");
     items.push({ sheet: "—", line: "—", name: "—", sid: "—", matched: "", ok: false, created: false, msg: "文件读取失败：" + e.message });
   }
-  if (done) done({ items: items, okN: okN, newN: newN, skipN: skipN });
+  if (done) done({ items: items, okN: okN, newN: newN, skipN: skipN, dupN: dupN });
 }
 function openBasicImportModal() {
   const ownerSel = S.role === "admin"
@@ -2086,8 +2103,8 @@ function openBasicImportModal() {
     '<div class="imp-steps">' +
       '<div class="hint" style="margin-bottom:10px">直接选择学管日常使用的<b>《学员档案一表通》</b>Excel 文件即可：支持一个文件里<b>多个班级 sheet 一次全部导入</b>，各 sheet 表头位置不同也能自动识别，无需事先整理格式。</div>' +
       '<div class="imp-rules"><b>自动识别列：</b>姓名、学员编号、手机号→学生电话、专业课学管、顾问→收款顾问、实缴金额→报名金额、缴费时间→报名时间、考季（28 / 27转28 等写法均可）、班级→报名课程、XDF报名科目→报名科目（自动换算科目组合）、四六级成绩、毕业院校→本科院校、<b>性别、身份证→身份证号、生源地、学院→本科学院</b>、毕业专业→本科专业、目标大学→目标院校、目标专业。<br>' +
-      '<b>导入规则：</b>① 逐行按「<b>学员编号 + 姓名</b>」自动匹配在读学员（编号优先，编号对不上再按姓名匹配，姓名后缀如「（春季营地四级）」会自动去掉）；<b class="imp-hl">匹配不到且该行有学员编号时，自动新增学员档案</b>。② 文件中<b>有值的单元格才写入</b>，空白单元格不会清空工作台已有信息；「考季 / 报名课程 / 报名科目」仅在学员当前为空时写入，不会覆盖已选好的班次与科目。③ <b>是否住宿</b>档案表中通常没有对应列，且仅「集训营」项目需要，请在「✎ 修改信息」里选择报名项目为集训营后单独填写；④ 其余列（家长电话、本科门类、目标学院、优惠方案、服务跟踪、转介绍等）不做处理；文件里没有的基础信息，请学管后续在「✎ 修改信息」中单独填写。<br>' +
-      '导入完成后下方会逐行列出「新增 / 更新 / 跳过」结果，便于核对。</div>' +
+      '<b>导入规则：</b>① 导入前按「<b>学员编号 + 姓名</b>」逐行查重（姓名后缀如「（春季营地四级）」会自动去掉后再比对）：<b class="imp-hl">工作台已存在的学员一律不导入</b>，结果表中会标为「🔁 重复」并提醒原因，<b>不会重复建档</b>；只有工作台还没有的学员才会自动新增档案（该行需有学员编号）。② 新学员档案中<b>有值的单元格才写入</b>，空白单元格不会写入；「考季 / 报名课程 / 报名科目」仅在为空时写入，不会覆盖已选好的班次与科目。③ <b>是否住宿</b>档案表中通常没有对应列，且仅「集训营」项目需要，请在「✎ 修改信息」里选择报名项目为集训营后单独填写；④ 其余列（家长电话、本科门类、目标学院、优惠方案、服务跟踪、转介绍等）不做处理；文件里没有的基础信息，请学管后续在「✎ 修改信息」中单独填写。<br>' +
+      '导入完成后下方会逐行列出「新增 / 重复 / 跳过」结果，便于核对。</div>' +
       ownerSel +
       '<div class="imp-actions" style="margin-top:10px"><button class="mini primary" id="impBasicPick">⬆ 选择 Excel 文件导入</button><input type="file" id="impBasicFile" accept=".xlsx,.xls" style="display:none"></div>' +
       '<div class="imp-result" id="impBasicResult" style="display:none"></div>' +
@@ -2111,16 +2128,16 @@ function renderBasicImportResult(res) {
   if (!box) return;
   box.style.display = "block";
   const items = res.items || [];
-  const upd = items.filter(function (x) { return x.ok && !x.created; }).length;
   const nw = items.filter(function (x) { return x.ok && x.created; }).length;
-  const skip = items.length - upd - nw;
+  const dup = items.filter(function (x) { return x.dup && !x.ok; }).length;
+  const skip = items.length - nw - dup;
   const rows = items.map(function (x) {
     return '<tr' + (x.ok ? "" : ' class="imp-bad"') + '><td>' + esc(x.sheet) + '</td><td>' + esc(x.line) + '</td><td>' + esc(x.name) + '</td><td>' + esc(x.sid) + '</td><td>' + esc(x.matched || "—") + '</td>' +
-      '<td>' + (x.ok ? (x.created ? '<span class="imp-ok-t">✓ 新增</span>' : '<span class="imp-ok-t">✓ 已更新</span>') : '<span class="imp-no-t">跳过</span>') + '</td><td>' + esc(x.msg) + '</td></tr>';
+      '<td>' + (x.ok ? '<span class="imp-ok-t">✓ 新增</span>' : (x.dup ? '<span class="imp-no-t">🔁 重复</span>' : '<span class="imp-no-t">跳过</span>')) + '</td><td>' + esc(x.msg) + '</td></tr>';
   }).join("");
   box.innerHTML = '<h4>导入结果</h4>' +
-    '<div class="imp-sum">新增 <b class="imp-ok-t">' + nw + '</b> 条 · 更新 <b class="imp-ok-t">' + upd + '</b> 条 · 跳过 <b class="imp-no-t">' + skip + '</b> 条</div>' +
-    '<div class="imp-note">已按「学员编号 + 姓名」逐行自动匹配；姓名后缀（如「（春季营地四级）」）已自动去除后再匹配，与 sheet 顺序、行顺序无关。</div>' +
+    '<div class="imp-sum">新增 <b class="imp-ok-t">' + nw + '</b> 条 · 重复未导入 <b class="imp-no-t">' + dup + '</b> 条 · 其它跳过 <b class="imp-no-t">' + skip + '</b> 条</div>' +
+    '<div class="imp-note">已按「学员编号 + 姓名」逐行查重：工作台已有的学员自动跳过、标为「🔁 重复」并提醒原因，不会重复建档；姓名后缀（如「（春季营地四级）」）已自动去除后再比对，与 sheet 顺序、行顺序无关。</div>' +
     (items.length ? '<div class="imp-tbl-wrap"><table class="tbl"><thead><tr><th>Sheet</th><th>Excel 行</th><th>姓名</th><th>学员编号</th><th>匹配结果</th><th>状态</th><th>说明</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<div class="muted">文件中没有可识别的数据行</div>');
   box.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
