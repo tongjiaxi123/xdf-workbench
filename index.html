@@ -278,6 +278,12 @@ td.actions{white-space:nowrap}
 .form .mpick-panel .mpick-opt.is-critical.is-checked{background:var(--red-soft);color:var(--red)}
 .form .mpick-panel .mpick-opt.is-critical input{accent-color:var(--red)}
 .form .mpick-panel .mpick-opt .mpick-legacy{color:var(--muted);font-style:normal;font-size:11px;margin-left:4px;white-space:nowrap}
+.form .mpick-panel .mpick-group{grid-column:1/-1;background:#f3f6fa;color:var(--muted);font-size:11.5px;font-weight:600;padding:5px 9px;border-radius:6px;margin:3px 0 2px}
+.form .mpick-panel .mpick-opt.is-single input{appearance:none;-webkit-appearance:none;width:15px;height:15px;border:2px solid #b9c2cf;border-radius:50%;background:#fff;accent-color:var(--brand);cursor:pointer}
+.form .mpick-panel .mpick-opt.is-single input:checked{background:var(--brand);border-color:var(--brand);box-shadow:inset 0 0 0 3px #fff}
+.form .mpick-panel .mpick-opt.is-single.is-critical input:checked{background:var(--red);border-color:var(--red)}
+.form .mpick-panel .mpick-opt .mpick-single{color:#7c8798;font-style:normal;font-size:11px;font-weight:400;margin-left:6px;background:#eef1f5;border-radius:4px;padding:1px 5px;white-space:nowrap}
+td.actions button.mini + button.mini{margin-left:6px}
 .tag-id{background:var(--blue-soft);color:var(--blue);white-space:nowrap}
 
 /* 目标分数输入区（随报名科目联动） */
@@ -2277,7 +2283,7 @@ function referralRowHTML(r) {
     '<td class="num">' + esc(f.peers || "—") + "</td>" +
     "<td>" + movementTagHTML(f) + "</td>" +
     '<td><span class="tag ' + L.cls + '"' + (L.capped ? ' title="含「校园代理」且推荐工单为 0：按规则不进入重点层 / 潜力层"' : "") + ">" + L.label + " · " + L.score + "分</span></td>" +
-    '<td class="actions">' + (canEditRec(r) ? '<button class="mini primary" data-ref="' + r.id + '">✎ 修改标签</button>' : '<span class="muted">只读</span>') + "</td></tr>";
+    '<td class="actions">' + (canEditRec(r) ? '<button class="mini" data-layer="' + r.id + '">转介绍分层</button><button class="mini primary" data-mvedit="' + r.id + '">异动管控</button>' : '<span class="muted">只读</span>') + "</td></tr>";
 }
 function renderReferral() {
   const list = applyFilters(visibleStudents()).filter(function (r) { return !isRefunded(r); }).slice().sort(function (a, b) { return computeLayer(b.referral).score - computeLayer(a.referral).score; });
@@ -2291,7 +2297,7 @@ function renderReferral() {
     '<div class="legend-item ' + LAYER_RULE.A.cls + '"><b>' + cnt.A + "</b> " + LAYER_RULE.A.label + "</div>" +
     '<div class="legend-item ' + LAYER_RULE.B.cls + '"><b>' + cnt.B + "</b> " + LAYER_RULE.B.label + "</div>" +
     '<div class="legend-item ' + LAYER_RULE.C.cls + '"><b>' + cnt.C + "</b> " + LAYER_RULE.C.label + "</div>" +
-    '<div class="legend-note">分层标准（系统自动判定，2026-12-01 重构）：<b>学员身份 / 推荐工单数量 / 互动性 / 身边同学考研人数 四项满分各 5 分，总分 20 分</b>。总分 = 身份分（校级5 / 班级干部4 / 校园代理3 / 社团干部2 / 无1） + 推荐工单分（推荐 0 人 → 0 分 / 1-2 人 → 3 分 / 3 人及以上 → 5 分） + 互动分（互动配合度高5 / 互动度一般3 / 互动度性低0） + 身边考研人数分（≥5人5 / 3-4人3 / 1-2人1 / 0人0）<br>S级≥16分 · A级11-15分 · B级6-10分 · C级≤5分。标签更新后分层自动刷新，无需手工归类。<br><b>推荐工单数量</b>下拉仍按实际 0-10 记录，系统仅按上述三档折算计分（满分 5 分）。<br><b>多选计分：</b>学员身份 / 互动性 / 异动管控均可勾选多个标签，身份分与互动分按所选标签中的<b>最高分</b>计（多选好标签不会反而降分），风险标签另在下方风险清单单独管控。<br><b>重点规则：</b>学员身份含「校园代理」且推荐工单为 0（或未填）时，该学员<b>不进入 S 级·重点层与 A 级·潜力层</b>（最高记为 B 级·培养层）。<br>互动性标签（2026-12-01 更新）：互动配合度高（学习主动性高）/ 互动度一般（常规配合）/ 互动度性低（配合度低），可多选；历史记录中的旧互动标签（作业提交度高 / 出勤率高 / 出勤率预警 / 作业打卡预警 / 失联）按原分值兼容计算，编辑时以「历史值」保留。<br>异动管控标签（正常无异动 / 出勤风险 / 作业打卡风险 / 失联 / 学习配合度低 / 退费异动 / 已退费）可多选；「正常无异动」与其它标签互斥。勾选「已退费」需二次核实确认，确认后该学员自动转入「模块四 · 退费学员档案」并打开退费信息登记。</div></div>' +
+    '<div class="legend-note">分层标准（系统自动判定，2026-12-01 重构）：<b>学员身份 / 推荐工单数量 / 互动性 / 身边同学考研人数 四项满分各 5 分，总分 20 分</b>。总分 = 身份分（校级5 / 班级干部4 / 校园代理3 / 社团干部2 / 无1） + 推荐工单分（推荐 0 人 → 0 分 / 1-2 人 → 3 分 / 3 人及以上 → 5 分） + 互动分（互动配合度高5 / 互动度一般3 / 互动度性低0） + 身边考研人数分（≥5人5 / 3-4人3 / 1-2人1 / 0人0）<br>S级≥16分 · A级11-15分 · B级6-10分 · C级≤5分。标签更新后分层自动刷新，无需手工归类。<br><b>推荐工单数量</b>下拉仍按实际 0-10 记录，系统仅按上述三档折算计分（满分 5 分）。<br><b>多选计分：</b>学员身份 / 互动性可勾选多个标签，身份分与互动分按所选标签中的<b>最高分</b>计（多选好标签不会反而降分）；异动管控标签不计入分层，由单独弹窗维护并在下方风险清单与「模块五 · 异动学员看板」管控。<br><b>重点规则：</b>学员身份含「校园代理」且推荐工单为 0（或未填）时，该学员<b>不进入 S 级·重点层与 A 级·潜力层</b>（最高记为 B 级·培养层）。<br>互动性标签（2026-12-01 更新）：互动配合度高（学习主动性高）/ 互动度一般（常规配合）/ 互动度性低（配合度低），可多选；历史记录中的旧互动标签（作业提交度高 / 出勤率高 / 出勤率预警 / 作业打卡预警 / 失联）按原分值兼容计算，编辑时以「历史值」保留。<br><b>操作列已拆分为「转介绍分层」与「异动管控」两个按钮，分别弹窗维护。</b>异动管控中「正常无异动」「已退费」为<b>状态单选</b>（选中任一个后不能勾选其它异动类型），出勤风险 / 作业打卡风险 / 失联 / 学习配合度低 / 退费异动 五项<b>可多选</b>但与两个状态互斥；勾选「已退费」需二次核实确认，确认后该学员自动转入「模块四 · 退费学员档案」并打开退费信息登记。</div></div>' +
     '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>学生姓名</th><th>学员编号</th>' +
     (S.role !== "teacher" ? "<th>负责学管</th>" : "") +
     "<th>学员身份</th><th>推荐工单数</th><th>互动性</th><th>身边同学考研人数</th><th>异动管控</th><th>转介绍分层</th><th class=\"sticky-right\">操作</th></tr></thead><tbody>" +
@@ -2304,12 +2310,14 @@ function renderReferral() {
     "</div></div>";
   bindFilterBar();
   document.getElementById("btnExport3").onclick = function () { exportReferral(list); };
-  document.querySelectorAll("[data-ref]").forEach(function (b) { b.onclick = function () { openReferralModal(S.students.find(function (x) { return x.id === b.dataset.ref; })); }; });
+  document.querySelectorAll("[data-layer]").forEach(function (b) { b.onclick = function () { openLayerModal(S.students.find(function (x) { return x.id === b.dataset.layer; })); }; });
+  document.querySelectorAll("[data-mvedit]").forEach(function (b) { b.onclick = function () { openMovementModal(S.students.find(function (x) { return x.id === b.dataset.mvedit; })); }; });
 }
 
 /* ---------- 通用多选下拉：触发条 + 复选框浮层（2026-12-01） ---------- */
-function mpickHTML(id, label, opts, sel, extra) {
+function mpickHTML(id, label, opts, sel, extra, singles) {
   const chosen = splitTags(sel);
+  const singleSet = singles || [];
   /* 历史值兜底：已选值不在当前选项名单中（如旧版互动性 5 项标签）时，追加为可勾选项并标注「历史值」，避免编辑保存时丢失 */
   const allOpts = opts.slice();
   const legacy = [];
@@ -2317,17 +2325,29 @@ function mpickHTML(id, label, opts, sel, extra) {
   const chips = chosen.length
     ? chosen.map(function (v) { return '<span class="mpick-chip">' + esc(v) + '</span>'; }).join("")
     : '<span class="mpick-ph">— 点击选择（可多选）—</span>';
+  function optHTML(v) {
+    const on = chosen.indexOf(v) >= 0;
+    const isLegacy = legacy.indexOf(v) >= 0;
+    const isSingle = singleSet.indexOf(v) >= 0;
+    return '<label class="mpick-opt' + (on ? ' is-checked' : '') + (isSingle ? ' is-single' : '') + (v === "已退费" ? ' is-critical' : '') + '">' +
+      '<input type="checkbox" value="' + esc(v) + '"' + (isSingle ? ' data-single="1"' : '') + (on ? ' checked' : '') + '>' +
+      '<span>' + esc(v) + (isSingle ? '<em class="mpick-single">单选</em>' : '') + (isLegacy ? '<em class="mpick-legacy">（历史值）</em>' : '') + '</span></label>';
+  }
+  /* 传入 singles 时按「状态单选 / 异动类型多选」两段分组渲染，单选项用圆形 radio 视觉并打 data-single 供互斥逻辑识别 */
+  let panel = "";
+  if (singleSet.length) {
+    panel = '<div class="mpick-group">状态（单选 · 选中后不能勾选其它异动类型）</div>' +
+      allOpts.filter(function (v) { return singleSet.indexOf(v) >= 0; }).map(optHTML).join("") +
+      '<div class="mpick-group">异动类型（可多选 · 与上方状态互斥）</div>' +
+      allOpts.filter(function (v) { return singleSet.indexOf(v) < 0; }).map(optHTML).join("");
+  } else {
+    panel = allOpts.map(optHTML).join("");
+  }
   return '<div class="mpick" data-mpick="' + id + '">' +
     '<label>' + esc(label) + '</label>' +
     '<div class="mpick-box">' +
     '<div class="mpick-trigger" id="' + id + '_t">' + chips + '<span class="mpick-caret">▾</span></div>' +
-    '<div class="mpick-panel" id="' + id + '_p" style="display:none">' +
-      allOpts.map(function (v) {
-        const on = chosen.indexOf(v) >= 0;
-        const isLegacy = legacy.indexOf(v) >= 0;
-        return '<label class="mpick-opt' + (on ? ' is-checked' : '') + (v === "已退费" ? ' is-critical' : '') + '">' +
-          '<input type="checkbox" value="' + esc(v) + '"' + (on ? ' checked' : '') + '><span>' + esc(v) + (isLegacy ? '<em class="mpick-legacy">（历史值）</em>' : '') + '</span></label>';
-      }).join("") +
+    '<div class="mpick-panel" id="' + id + '_p" style="display:none">' + panel +
     '</div></div>' + (extra || '') + '</div>';
 }
 function mpickValues(id) {
@@ -2344,7 +2364,7 @@ function mpickRefresh(id) {
     l.classList.toggle("is-checked", l.querySelector("input").checked);
   });
 }
-function bindMPick(id, exclusiveNormal) {
+function bindMPick(id) {
   const t = document.getElementById(id + "_t"), p = document.getElementById(id + "_p");
   if (!t || !p) return;
   t.onclick = function (e) {
@@ -2354,13 +2374,18 @@ function bindMPick(id, exclusiveNormal) {
     p.style.display = willOpen ? "grid" : "none";
   };
   p.addEventListener("click", function (e) { e.stopPropagation(); });
+  /* 互斥组 = 面板里所有 data-single 单选项：选中单选项 → 清空其它全部；选中普通项 → 清空全部单选项 */
+  const singles = Array.prototype.slice.call(p.querySelectorAll("input[data-single]")).map(function (x) { return x.value; });
   p.addEventListener("change", function (e) {
     const cb = e.target;
     if (!cb || cb.type !== "checkbox") return;
-    if (exclusiveNormal && cb.checked) {
+    if (cb.checked && singles.length) {
       const all = Array.prototype.slice.call(p.querySelectorAll("input"));
-      if (cb.value === "正常无异动") all.forEach(function (x) { if (x !== cb) x.checked = false; });
-      else all.forEach(function (x) { if (x.value === "正常无异动") x.checked = false; });
+      if (singles.indexOf(cb.value) >= 0) {
+        all.forEach(function (x) { if (x !== cb) x.checked = false; });
+      } else {
+        all.forEach(function (x) { if (singles.indexOf(x.value) >= 0) x.checked = false; });
+      }
     }
     mpickRefresh(id);
   });
@@ -2369,35 +2394,71 @@ function bindMPick(id, exclusiveNormal) {
 document.addEventListener("click", function () {
   document.querySelectorAll(".mpick-panel").forEach(function (x) { x.style.display = "none"; });
 });
+/* 异动标签互斥归一化（2026-12-03e）：已退费 > 正常无异动 > 风险项。
+   用于弹窗载入与保存，兼容历史上「已退费 + 风险标签」并存的旧记录。 */
+function normalizeMovements(arr) {
+  const a = splitTags(arr);
+  if (a.indexOf("已退费") >= 0) return ["已退费"];
+  if (a.indexOf("正常无异动") >= 0) return ["正常无异动"];
+  return a.filter(function (v) { return v !== "正常无异动" && v !== "已退费"; });
+}
 
-function openReferralModal(rec) {
+/* ---------- 模块三弹窗（2026-12-03e 拆分）：转介绍分层 / 异动管控 各自独立弹窗 ---------- */
+/* ① 转介绍分层：只维护 学员身份 / 推荐工单数量 / 互动性 / 身边同学考研人数，
+      不改动 movements 与 refund，避免覆盖另一弹窗已保存的异动标签 */
+function openLayerModal(rec) {
   const f = rec.referral || {};
-  const idSel = identitiesOf(f), itSel = interactionsOf(f), mvSel = movementsOf(f);
+  const idSel = identitiesOf(f), itSel = interactionsOf(f);
   const tkOpts = '<option value="">— 请选择 —</option>' + Array.from({ length: 11 }, function (_, i) {
     return '<option value="' + i + '"' + (String(f.tickets) === String(i) ? " selected" : "") + '>' + i + '</option>';
   }).join("");
-  openModal('<h3>转续看板 · ' + esc(rec.basic.name) + "（" + esc(rec.basic.sid) + "）</h3>" +
+  openModal('<h3>转介绍分层 · ' + esc(rec.basic.name) + "（" + esc(rec.basic.sid) + "）</h3>" +
     '<div class="form">' +
     '<div class="frow">' +
     '<div><label>推荐工单数量（0-10）</label><select id="rfTickets">' + tkOpts + '</select><div class="hintbox">计分：0 人 → 0 分 / 1-2 人 → 3 分 / 3 人及以上 → 5 分</div></div>' +
     '<div><label>身边同学考研人数 *</label><input id="rfPeers" type="number" min="0" value="' + esc(f.peers) + '"></div></div>' +
     mpickHTML("rfId", "学员身份 *（可多选）", IDENTITIES, idSel) +
     mpickHTML("rfIt", "互动性 *（可多选）", INTERACTIONS, itSel) +
-    mpickHTML("rfMv", "异动管控（可多选）", MOVEMENTS, mvSel,
-      '<div class="hintbox">标签可多选；「正常无异动」与其它标签互斥。勾选「已退费」保存时需再次核实确认，确认后该学员从模块一 / 二 / 三移出，自动转入「模块四 · 退费学员档案」并打开退费信息登记（如需恢复可在模块四撤销退费）。</div>') +
-    '<div class="hint">保存后系统将按统一标准自动刷新转介绍分层（四项满分各 5 分、总分 20 分）：身份分（取所选最高）+ 推荐工单分（三档折算）+ 互动分（取所选最高）+ 考研人数分；身份含「校园代理」且推荐工单为 0 时不进入重点层 / 潜力层。</div>' +
+    '<div class="hint">保存后系统将按统一标准自动刷新转介绍分层（四项满分各 5 分、总分 20 分）：身份分（取所选最高）+ 推荐工单分（三档折算）+ 互动分（取所选最高）+ 考研人数分；身份含「校园代理」且推荐工单为 0 时不进入重点层 / 潜力层。<br>本弹窗仅调整<b>转介绍分层</b>相关信息；异动管控标签请点操作列「异动管控」按钮单独维护。</div>' +
     "</div>" +
     '<div class="modal-foot"><button class="primary" id="rfSave">保存</button><button id="rfCancel">取消</button></div>');
   document.getElementById("rfCancel").onclick = closeModal;
-  bindMPick("rfId"); bindMPick("rfIt"); bindMPick("rfMv", true);
+  bindMPick("rfId"); bindMPick("rfIt");
   document.getElementById("rfSave").onclick = async function () {
     const identities = mpickValues("rfId");
     const interactions = mpickValues("rfIt");
-    let movements = mpickValues("rfMv");
-    if (!movements.length) movements = ["正常无异动"];
     const peers = document.getElementById("rfPeers").value;
     const tickets = document.getElementById("rfTickets").value;
     if (!identities.length || !interactions.length || peers === "") { toast("学员身份、互动性、身边考研人数为必填", "err"); return; }
+    rec.referral = Object.assign({}, rec.referral || {});
+    setTags(rec.referral, "identity", identities);
+    setTags(rec.referral, "interaction", interactions);
+    rec.referral.tickets = tickets;
+    rec.referral.peers = peers;
+    closeModal();
+    await upsertRec(rec);
+    const L = computeLayer(rec.referral);
+    toast("已保存，学员分层自动更新为：" + L.label, "ok");
+  };
+}
+
+/* ② 异动管控：只维护 7 项异动标签。「正常无异动」「已退费」为状态单选，5 项风险可多选且互斥。 */
+function openMovementModal(rec) {
+  const f = rec.referral || {};
+  const mvSel = normalizeMovements(movementsOf(f));
+  openModal('<h3>异动管控 · ' + esc(rec.basic.name) + "（" + esc(rec.basic.sid) + "）</h3>" +
+    '<div class="form">' +
+    mpickHTML("mvMv", "异动管控标签", MOVEMENTS, mvSel,
+      '<div class="hintbox">「正常无异动」「已退费」为<b>状态单选</b>，选中任一个后不能再勾选其它异动类型；「出勤风险 / 作业打卡风险 / 失联 / 学习配合度低 / 退费异动」五项<b>可多选</b>，但勾选其中任一项时不能同时选中两个状态。未勾选任何风险项时保存将自动记为「正常无异动」。<br>勾选「已退费」保存时需再次核实确认，确认后该学员从模块一 / 二 / 三移出，自动转入「模块四 · 退费学员档案」并打开退费信息登记（如需恢复可在模块四撤销退费）。</div>',
+      ["正常无异动", "已退费"]) +
+    '<div class="hint">本弹窗仅维护<b>异动管控</b>标签，保存后立即同步到「模块五 · 异动学员看板」；转介绍分层相关信息请点操作列「转介绍分层」按钮调整。</div>' +
+    "</div>" +
+    '<div class="modal-foot"><button class="primary" id="mvSave">保存</button><button id="mvCancel">取消</button></div>');
+  document.getElementById("mvCancel").onclick = closeModal;
+  bindMPick("mvMv");
+  document.getElementById("mvSave").onclick = async function () {
+    let movements = normalizeMovements(mpickValues("mvMv"));
+    if (!movements.length) movements = ["正常无异动"];
     const nowRefunded = movements.indexOf("已退费") >= 0;
     if (nowRefunded && !isRefunded(rec)) {
       const ok2 = confirm("【退费核实 · 再次确认】\n\n请核实学员「" + rec.basic.name + "（" + rec.basic.sid + "）」是否真实已退费。\n\n确认后该学员将从「我的学员 · 基础信息」「学员学情信息」「转续看板」中移出，自动转入「模块四 · 退费学员档案」，并需补充退费时间 / 退费金额 / 退费原因。\n\n是否确认该学员已真实退费？");
@@ -2407,11 +2468,9 @@ function openReferralModal(rec) {
     const refund = nowRefunded
       ? { time: oldRefund.time || today(), amount: oldRefund.amount || "", reason: oldRefund.reason || "", confirmed: true }
       : { time: "", amount: "", reason: "", confirmed: false };
-    rec.referral = {
-      identities: identities, interactions: interactions, movements: movements,
-      identity: identities.join("、"), interaction: interactions.join("、"), movement: movements.join("、"),
-      tickets: tickets, peers: peers, refund: refund
-    };
+    rec.referral = Object.assign({}, rec.referral || {});
+    setTags(rec.referral, "movement", movements);
+    rec.referral.refund = refund;
     closeModal();
     await upsertRec(rec);
     if (nowRefunded) {
@@ -2419,8 +2478,7 @@ function openReferralModal(rec) {
       switchTab("refund");
       openRefundModal(rec);   // 确认后直接弹出退费信息登记，形成闭环
     } else {
-      const L = computeLayer(rec.referral);
-      toast("已保存，学员分层自动更新为：" + L.label, "ok");
+      toast("已保存「" + rec.basic.name + "」的异动管控标签", "ok");
     }
   };
 }
@@ -2497,7 +2555,7 @@ function openRefundModal(rec) {
 }
 
 /* ---------- 模块五：异动学员看板（按「异动管控」标签统计，2026-12-03） ---------- */
-/* 数据来源 = 模块三「转续看板 → ✎ 修改标签」里的「异动管控（可多选）」7 项标签，
+/* 数据来源 = 模块三「转续看板 → 异动管控」独立弹窗里的 7 项标签，
    读取统一走 movementsOf()（兼容云端旧单值 movement）。学管看重点跟盯，管理员/负责人额外看按学管分布。 */
 const MV_NORMAL = "正常无异动";
 const MV_REFUNDED = "已退费";
@@ -2567,7 +2625,7 @@ function mvRowHTML(r) {
     "<td>" + esc(mvDate(r.updatedAt)) + "</td>" +
     '<td class="actions">' + (refunded
       ? '<button class="mini" data-mvrefund="1">↗ 退费档案</button>'
-      : (canEditRec(r) ? '<button class="mini primary" data-mvedit="' + r.id + '">✎ 修改标签</button>' : '<span class="muted">只读</span>')) + "</td></tr>";
+      : (canEditRec(r) ? '<button class="mini primary" data-mvedit="' + r.id + '">✎ 修改异动</button>' : '<span class="muted">只读</span>')) + "</td></tr>";
 }
 function movementTeacherRows(all, active, refunded) {
   const rows = [["负责学管", "团队", "在读学员", "重点跟盯", "异动率", "失联", "退费异动", "学习配合度低", "出勤风险", "作业打卡风险", "正常无异动", "已退费"]];
@@ -2601,7 +2659,7 @@ function renderMovement() {
   document.getElementById("main").innerHTML =
     '<div class="pagehead"><h2>模块五 · 异动学员看板 & 重点跟盯</h2><div class="pagenav"><button id="btnExport5">导出 Excel</button></div></div>' +
     filterBarHTML() +
-    '<div class="hint">本看板按<b>「异动管控」标签</b>统计学员——标签由学管在<b>模块三 · 转续看板</b>中点「✎ 修改标签」后，在「异动管控（可多选）」里勾选（出勤风险 / 作业打卡风险 / 失联 / 学习配合度低 / 退费异动 / 正常无异动 / 已退费）。<b>学管</b>可在此集中查看自己名下需要<b>重点跟盯</b>的异动学员，直接点「✎ 修改标签」即时调整；<b>管理员 / 负责人</b>可通过下方「各学管异动管控分布」查看整体情况并横向对比。<br>口径：<b>重点跟盯</b>＝在读学员中勾选了任一异动标签（失联 / 退费异动 / 学习配合度低 / 出勤风险 / 作业打卡风险）的学员；<b>正常无异动</b>为无风险学员；<b>已退费</b>学员已转入「模块四 · 退费学员档案」，不计入在读，此处仅单独列出便于整体查看。标签<b>可多选</b>，同一学员会分别计入其每一个标签，因此各标签人数之和可能大于异动学员总数。点击上方任一标签卡可只查看该标签学员，再点一次恢复「全部重点跟盯」。</div>' +
+    '<div class="hint">本看板按<b>「异动管控」标签</b>统计学员——标签由学管在<b>模块三 · 转续看板</b>操作列点「异动管控」按钮，或在本清单点「✎ 修改异动」后，在独立弹窗中勾选（出勤风险 / 作业打卡风险 / 失联 / 学习配合度低 / 退费异动 / 正常无异动 / 已退费）。<b>学管</b>可在此集中查看自己名下需要<b>重点跟盯</b>的异动学员，直接点「✎ 修改异动」即时调整；<b>管理员 / 负责人</b>可通过下方「各学管异动管控分布」查看整体情况并横向对比。<br>口径：<b>重点跟盯</b>＝在读学员中勾选了任一异动标签（失联 / 退费异动 / 学习配合度低 / 出勤风险 / 作业打卡风险）的学员；<b>正常无异动</b>为无风险学员；<b>已退费</b>学员已转入「模块四 · 退费学员档案」，不计入在读，此处仅单独列出便于整体查看。风险类标签<b>可多选</b>，「正常无异动」「已退费」为状态单选且不能与风险标签并存；同一学员会分别计入其每一个风险标签，因此各标签人数之和可能大于异动学员总数。点击上方任一标签卡可只查看该标签学员，再点一次恢复「全部重点跟盯」。</div>' +
     '<div class="stats-grid">' +
     '<div class="stat big"><b>' + active.length + "</b><span>在读学员</span></div>" +
     '<div class="stat"><b>' + focusN + "</b><span>需重点跟盯学员</span></div>" +
@@ -2639,7 +2697,7 @@ function renderMovement() {
     document.getElementById("mvCount").innerHTML = "共 <b>" + list.length + "</b> 名学员" + (t ? ' · <span class="muted">当前为「' + esc(t) + '」筛选结果，导出 Excel 仅包含所列学员</span>' : "");
     document.querySelectorAll("#mvCards [data-mvtag]").forEach(function (b) { b.classList.toggle("on", (b.dataset.mvtag || "") === t); });
     document.querySelectorAll("[data-mvedit]").forEach(function (b) {
-      b.onclick = function () { openReferralModal(S.students.find(function (x) { return x.id === b.dataset.mvedit; })); };
+      b.onclick = function () { openMovementModal(S.students.find(function (x) { return x.id === b.dataset.mvedit; })); };
     });
     document.querySelectorAll("[data-mvrefund]").forEach(function (b) { b.onclick = function () { switchTab("refund"); }; });
     return list;
