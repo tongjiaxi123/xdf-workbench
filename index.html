@@ -217,6 +217,20 @@ td.actions{white-space:nowrap}
 .stat.big span{color:#ffd7dd}
 .sect{margin:6px 0 12px;font-size:16px}
 
+/* 模块五 · 异动学员看板：可点击标签统计卡 */
+.mv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:12px;margin-bottom:16px}
+.mv-card{background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:13px 14px 14px;text-align:left;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .15s;display:block;width:100%}
+.mv-card:hover{border-color:var(--brand);transform:translateY(-1px);box-shadow:0 6px 18px -12px rgba(31,45,61,.5)}
+.mv-card.on{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-soft)}
+.mv-card.mv-all{background:linear-gradient(180deg,#fff 0%,#fff6f7 100%)}
+.mv-card .mv-name{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;min-height:24px}
+.mv-card .mv-tip{font-size:11px;color:var(--muted);white-space:nowrap}
+.mv-card .mv-num{font-size:27px;font-weight:700;line-height:1.1}
+.mv-card .mv-num small{font-size:12.5px;font-weight:400;color:var(--muted)}
+.mv-card .mv-sub{font-size:11.5px;color:var(--muted);margin-top:5px}
+.mv-card .mv-bar{height:5px;border-radius:999px;background:#eef1f5;overflow:hidden;margin-top:9px}
+.mv-card .mv-bar i{display:block;height:100%;border-radius:999px;transition:width .3s}
+
 .layer-legend{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px}
 .ratebar{width:100%;min-width:120px;height:8px;background:#eef1f5;border-radius:999px;overflow:hidden}
 .ratefill{height:100%;background:var(--brand);border-radius:999px;transition:width .3s}
@@ -818,7 +832,7 @@ const Store = {
 };
 
 /* ---------- 应用状态 ---------- */
-const S = { role: null, me: null, team: null, students: [], tab: "overview", testKw: "", openCards: new Set(), batchOpen: false, filters: { team: "", teacher: "", kw: "" }, basicKw: "", basicCols: {} };
+const S = { role: null, me: null, team: null, students: [], tab: "overview", testKw: "", openCards: new Set(), batchOpen: false, filters: { team: "", teacher: "", kw: "" }, basicKw: "", basicCols: {}, mvTag: "" };
 
 /* 权限可见性 */
 function visibleStudents() {
@@ -1010,12 +1024,12 @@ function renderHeader() {
 /* ---------- 导航 ---------- */
 function tabsForRole() {
   if (S.role === "admin") return [
-    ["overview", "数据总览"], ["basic", "学员基础信息"], ["tests", "学员学情信息"], ["referral", "转续看板"], ["refund", "退费学员档案"], ["links", "专属链接管理"], ["settings", "同步设置"]
+    ["overview", "数据总览"], ["basic", "学员基础信息"], ["tests", "学员学情信息"], ["referral", "转续看板"], ["refund", "退费学员档案"], ["movement", "异动学员看板"], ["links", "专属链接管理"], ["settings", "同步设置"]
   ];
   if (S.role === "leader") return [
-    ["basic", "学员基础信息"], ["tests", "学员学情信息"], ["referral", "转续看板"], ["refund", "退费学员档案"], ["links", "本团队链接"]
+    ["basic", "学员基础信息"], ["tests", "学员学情信息"], ["referral", "转续看板"], ["refund", "退费学员档案"], ["movement", "异动学员看板"], ["links", "本团队链接"]
   ];
-  return [["basic", "我的学员 · 基础信息"], ["tests", "学员学情信息"], ["referral", "转续看板"], ["refund", "退费学员档案"]];
+  return [["basic", "我的学员 · 基础信息"], ["tests", "学员学情信息"], ["referral", "转续看板"], ["refund", "退费学员档案"], ["movement", "异动学员看板"]];
 }
 function switchTab(tab) {
   S.tab = tab;
@@ -2482,6 +2496,176 @@ function openRefundModal(rec) {
   };
 }
 
+/* ---------- 模块五：异动学员看板（按「异动管控」标签统计，2026-12-03） ---------- */
+/* 数据来源 = 模块三「转续看板 → ✎ 修改标签」里的「异动管控（可多选）」7 项标签，
+   读取统一走 movementsOf()（兼容云端旧单值 movement）。学管看重点跟盯，管理员/负责人额外看按学管分布。 */
+const MV_NORMAL = "正常无异动";
+const MV_REFUNDED = "已退费";
+/* 需要重点跟盯的异动标签，按跟盯优先级（风险由高到低）排列 */
+const MV_ALERT = ["失联", "退费异动", "学习配合度低", "出勤风险", "作业打卡风险"];
+const MV_WEIGHT = { "失联": 5, "退费异动": 4, "学习配合度低": 3, "出勤风险": 2, "作业打卡风险": 1 };
+function mvTagsOf(r) {
+  const a = movementsOf(r && r.referral), seen = {};
+  return a.filter(function (v) { if (seen[v]) return false; seen[v] = 1; return true; });
+}
+function mvAlertTags(r) { return mvTagsOf(r).filter(function (v) { return MV_ALERT.indexOf(v) >= 0; }); }
+function mvIsFocus(r) { return !isRefunded(r) && mvAlertTags(r).length > 0; }
+function mvScore(r) {
+  const s = mvAlertTags(r).map(function (v) { return MV_WEIGHT[v] || 0; });
+  return s.length ? Math.max.apply(null, s) : 0;
+}
+function mvDate(t) {
+  if (!t) return "—";
+  const d = new Date(t);
+  if (isNaN(d.getTime())) return "—";
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function mvSort(list) {
+  return list.slice().sort(function (a, b) {
+    const d = mvScore(b) - mvScore(a);
+    return d || String(a.basic.name || "").localeCompare(String(b.basic.name || ""), "zh-CN");
+  });
+}
+/* 各标签人数（可多选：同一学员会分别计入其每一个标签，人数之和可能大于异动学员数） */
+function mvTagCounts(active, refunded) {
+  const byTag = {};
+  MOVEMENTS.forEach(function (m) {
+    byTag[m] = m === MV_REFUNDED
+      ? refunded.length
+      : active.filter(function (r) { return mvTagsOf(r).indexOf(m) >= 0; }).length;
+  });
+  return byTag;
+}
+function mvListFor(active, refunded, tag) {
+  if (!tag) return active.filter(mvIsFocus);
+  if (tag === MV_REFUNDED) return refunded.slice();
+  return active.filter(function (r) { return mvTagsOf(r).indexOf(tag) >= 0; });
+}
+function mvCardHTML(m, cnt, base, on) {
+  const cls = MV_CLS[m] || "tag-warn";
+  const color = cls === "tag-ok" ? "var(--green)" : cls === "tag-danger" ? "var(--red)" : "var(--orange)";
+  const pct = base ? Math.round(cnt / base * 100) : 0;
+  return '<button type="button" class="mv-card' + (on ? " on" : "") + '" data-mvtag="' + esc(m) + '">' +
+    '<div class="mv-name"><span class="tag ' + cls + '">' + esc(m) + "</span>" + (m === MV_REFUNDED ? '<span class="mv-tip">归模块四</span>' : "") + "</div>" +
+    '<div class="mv-num" style="color:' + color + '">' + cnt + ' <small>人</small></div>' +
+    '<div class="mv-sub">占在读学员 ' + pct + "%" + (m === MV_REFUNDED ? " · 不计入在读" : "") + "</div>" +
+    '<div class="mv-bar"><i style="width:' + Math.min(pct, 100) + "%;background:" + color + '"></i></div>' +
+    "</button>";
+}
+function mvRowHTML(r) {
+  const f = r.referral || {}, L = computeLayer(f), b = r.basic || {};
+  const refunded = isRefunded(r);
+  return "<tr>" +
+    "<td>" + esc(b.name) + "</td><td>" + esc(b.sid) + "</td>" +
+    (S.role !== "teacher" ? "<td>" + esc(r.owner) + "</td>" : "") +
+    "<td>" + esc(r.team || TEAM_OF[r.owner] || "—") + "</td>" +
+    "<td>" + esc(b.project || projectOfCourse(b.course)) + "</td>" +
+    "<td>" + esc(b.course || "—") + "</td>" +
+    "<td>" + movementTagHTML(f) + "</td>" +
+    "<td>" + interactionTagHTML(f) + "</td>" +
+    '<td><span class="tag ' + L.cls + '">' + L.label + " · " + L.score + "分</span></td>" +
+    "<td>" + esc(mvDate(r.updatedAt)) + "</td>" +
+    '<td class="actions">' + (refunded
+      ? '<button class="mini" data-mvrefund="1">↗ 退费档案</button>'
+      : (canEditRec(r) ? '<button class="mini primary" data-mvedit="' + r.id + '">✎ 修改标签</button>' : '<span class="muted">只读</span>')) + "</td></tr>";
+}
+function movementTeacherRows(all, active, refunded) {
+  const rows = [["负责学管", "团队", "在读学员", "重点跟盯", "异动率", "失联", "退费异动", "学习配合度低", "出勤风险", "作业打卡风险", "正常无异动", "已退费"]];
+  const names = [];
+  all.forEach(function (r) { if (names.indexOf(r.owner) < 0) names.push(r.owner); });
+  if (S.role === "admin") ALL_TEACHERS.forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); });
+  names.sort(function (a, b) { return (TEAM_OF[a] || "").localeCompare(TEAM_OF[b] || "", "zh-CN") || a.localeCompare(b, "zh-CN"); });
+  names.forEach(function (n) {
+    const act = active.filter(function (r) { return r.owner === n; });
+    const rf = refunded.filter(function (r) { return r.owner === n; });
+    const cnt = mvTagCounts(act, rf);
+    const focus = act.filter(mvIsFocus).length;
+    const rate = act.length ? Math.round(focus / act.length * 100) : 0;
+    rows.push([n, TEAM_OF[n] || "", act.length, focus, rate + "%", cnt["失联"], cnt["退费异动"], cnt["学习配合度低"], cnt["出勤风险"], cnt["作业打卡风险"], cnt["正常无异动"], cnt["已退费"]]);
+  });
+  return rows;
+}
+function renderMovement() {
+  const all = applyFilters(visibleStudents());
+  const active = all.filter(function (r) { return !isRefunded(r); });
+  const refunded = all.filter(isRefunded);
+  const byTag = mvTagCounts(active, refunded);
+  const focusN = active.filter(mvIsFocus).length;
+  const normalN = byTag[MV_NORMAL];
+  const rate = active.length ? Math.round(focusN / active.length * 100) : 0;
+  const tag = S.mvTag || "";
+  const cols = S.role !== "teacher" ? 11 : 10;
+  const teacherRows = S.role !== "teacher" ? movementTeacherRows(all, active, refunded) : null;
+  const head = "<th>学生姓名</th><th>学员编号</th>" + (S.role !== "teacher" ? "<th>负责学管</th>" : "") +
+    "<th>团队</th><th>报名项目</th><th>报名课程</th><th>异动管控</th><th>互动性</th><th>转介绍分层</th><th>最近更新</th><th class=\"sticky-right\">操作</th>";
+  document.getElementById("main").innerHTML =
+    '<div class="pagehead"><h2>模块五 · 异动学员看板 & 重点跟盯</h2><div class="pagenav"><button id="btnExport5">导出 Excel</button></div></div>' +
+    filterBarHTML() +
+    '<div class="hint">本看板按<b>「异动管控」标签</b>统计学员——标签由学管在<b>模块三 · 转续看板</b>中点「✎ 修改标签」后，在「异动管控（可多选）」里勾选（出勤风险 / 作业打卡风险 / 失联 / 学习配合度低 / 退费异动 / 正常无异动 / 已退费）。<b>学管</b>可在此集中查看自己名下需要<b>重点跟盯</b>的异动学员，直接点「✎ 修改标签」即时调整；<b>管理员 / 负责人</b>可通过下方「各学管异动管控分布」查看整体情况并横向对比。<br>口径：<b>重点跟盯</b>＝在读学员中勾选了任一异动标签（失联 / 退费异动 / 学习配合度低 / 出勤风险 / 作业打卡风险）的学员；<b>正常无异动</b>为无风险学员；<b>已退费</b>学员已转入「模块四 · 退费学员档案」，不计入在读，此处仅单独列出便于整体查看。标签<b>可多选</b>，同一学员会分别计入其每一个标签，因此各标签人数之和可能大于异动学员总数。点击上方任一标签卡可只查看该标签学员，再点一次恢复「全部重点跟盯」。</div>' +
+    '<div class="stats-grid">' +
+    '<div class="stat big"><b>' + active.length + "</b><span>在读学员</span></div>" +
+    '<div class="stat"><b>' + focusN + "</b><span>需重点跟盯学员</span></div>" +
+    '<div class="stat"><b>' + rate + '%</b><span>异动占比（占在读）</span></div>' +
+    '<div class="stat"><b>' + normalN + "</b><span>正常无异动学员</span></div>" +
+    '<div class="stat"><b>' + refunded.length + "</b><span>已退费学员 · 归模块四</span></div>" +
+    "</div>" +
+    '<h3 class="sect">按异动管控标签统计<span class="muted small" style="font-weight:400"> · 点击卡片筛选下方清单</span></h3>' +
+    '<div class="mv-grid" id="mvCards">' +
+    '<button type="button" class="mv-card mv-all' + (tag ? "" : " on") + '" data-mvtag=""><div class="mv-name"><span class="tag tag-id">⚑ 全部重点跟盯</span></div><div class="mv-num" style="color:var(--brand)">' + focusN + ' <small>人</small></div><div class="mv-sub">含任一异动标签（去重）</div><div class="mv-bar"><i style="width:' + Math.min(rate, 100) + '%;background:var(--brand)"></i></div></button>' +
+    MOVEMENTS.map(function (m) { return mvCardHTML(m, byTag[m], active.length, tag === m); }).join("") +
+    "</div>" +
+    (teacherRows ? '<div class="card"><div class="card-head"><h3>各学管异动管控分布</h3><span class="muted small">按团队 / 学管汇总，便于管理员查看整体情况（随筛选联动）</span></div>' +
+      '<div class="tbl-wrap" style="border:none"><table class="tbl"><thead><tr>' +
+      teacherRows[0].map(function (h) { return "<th>" + esc(h) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      teacherRows.slice(1).map(function (row) {
+        return "<tr>" + row.map(function (v, i) { return i === 4 && String(v).indexOf("%") >= 0
+          ? '<td><div style="display:flex;align-items:center;gap:8px"><div class="ratebar" style="min-width:70px"><div class="ratefill" style="width:' + esc(v) + '"></div></div><span>' + esc(v) + "</span></div></td>"
+          : "<td>" + esc(v) + "</td>"; }).join("") + "</tr>";
+      }).join("") + "</tbody></table></div>" +
+      '<div class="legend-note" style="margin-top:10px">「重点跟盯」为去重后的学员数；5 个异动标签列为各标签人数（多选会重复计入）。异动率 = 重点跟盯 ÷ 该学管在读学员。</div></div>' : "") +
+    '<div class="card"><div class="card-head"><h3 id="mvListTitle">重点跟盯学员清单</h3><span class="muted small" id="mvListSub">按风险优先级排序</span></div>' +
+    '<div class="tbl-wrap" style="border:none"><table class="tbl"><thead><tr>' + head + '</tr></thead><tbody id="mvBody"></tbody></table></div>' +
+    '<div class="count" id="mvCount"></div></div>';
+  bindFilterBar();
+  function refreshList() {
+    const t = S.mvTag || "";
+    const list = mvSort(mvListFor(active, refunded, t));
+    document.getElementById("mvListTitle").textContent = t ? "「" + t + "」学员清单" : "重点跟盯学员清单";
+    document.getElementById("mvListSub").textContent = t === MV_REFUNDED ? "已退费学员不计入在读，档案见模块四" : "按风险优先级排序 · 点击标签卡可切换筛选";
+    document.getElementById("mvBody").innerHTML = list.map(mvRowHTML).join("") ||
+      '<tr><td colspan="' + cols + '" class="empty">' + (t
+        ? "当前筛选条件下没有「" + esc(t) + "」学员"
+        : "暂无需要重点跟盯的异动学员（在读学员均为「正常无异动」）") + "</td></tr>";
+    document.getElementById("mvCount").innerHTML = "共 <b>" + list.length + "</b> 名学员" + (t ? ' · <span class="muted">当前为「' + esc(t) + '」筛选结果，导出 Excel 仅包含所列学员</span>' : "");
+    document.querySelectorAll("#mvCards [data-mvtag]").forEach(function (b) { b.classList.toggle("on", (b.dataset.mvtag || "") === t); });
+    document.querySelectorAll("[data-mvedit]").forEach(function (b) {
+      b.onclick = function () { openReferralModal(S.students.find(function (x) { return x.id === b.dataset.mvedit; })); };
+    });
+    document.querySelectorAll("[data-mvrefund]").forEach(function (b) { b.onclick = function () { switchTab("refund"); }; });
+    return list;
+  }
+  document.querySelectorAll("#mvCards [data-mvtag]").forEach(function (b) {
+    b.onclick = function () { S.mvTag = (S.mvTag || "") === (b.dataset.mvtag || "") && b.dataset.mvtag ? "" : (b.dataset.mvtag || ""); refreshList(); };
+  });
+  document.getElementById("btnExport5").onclick = function () {
+    exportMovement(refreshList(), teacherRows, tag);
+  };
+  refreshList();
+}
+function exportMovement(list, teacherRows, tag) {
+  const rows = [["学生姓名", "学员编号", "负责学管", "团队", "报名项目", "报名课程", "异动管控", "互动性", "转介绍分层", "最近更新"]];
+  list.forEach(function (r) {
+    const f = r.referral || {}, L = computeLayer(f), b = r.basic || {};
+    rows.push([b.name, b.sid, r.owner, r.team, b.project || projectOfCourse(b.course), b.course, tagsText(f, "movement"), tagsText(f, "interaction"), L.label + " · " + L.score + "分", mvDate(r.updatedAt)]);
+  });
+  const sheets = [{ name: tag ? "异动学员（" + tag + "）" : "重点跟盯学员", rows: rows }];
+  if (teacherRows) sheets.push({ name: "各学管异动统计", rows: teacherRows });
+  requireXLSX().then(function () {
+    saveSheet(sheets, "异动学员看板_" + today() + ".xlsx");
+    toast("已导出", "ok");
+  }, function (e) { toast(e.message, "err"); });
+}
+
 /* ---------- 数据总览（管理员） ---------- */
 function renderOverview() {
   const all = S.students;
@@ -2489,6 +2673,8 @@ function renderOverview() {
   const byTeam = {};
   Object.keys(TEAMS).forEach(function (t) { byTeam[t] = active.filter(function (r) { return r.team === t; }); });
   const risk = active.filter(function (r) { const f = r.referral || {}; return interactionsOf(f).indexOf("失联") >= 0 || movementsOf(f).indexOf("失联") >= 0; });
+  const focus = active.filter(mvIsFocus);
+  const focusRate = active.length ? Math.round(focus.length / active.length * 100) : 0;
   const refunded = all.filter(function (r) { return isRefunded(r); });
   const refundAmt = refunded.reduce(function (s, r) { const v = parseFloat(((r.referral || {}).refund || {}).amount); return s + (isNaN(v) ? 0 : v); }, 0);
   const wechatAdded = active.filter(function (r) { return r.basic.parentWechat === "是"; }).length;
@@ -2500,11 +2686,12 @@ function renderOverview() {
     return '<div class="stat"><b>' + c + "</b><span>" + esc(n) + " · " + esc(TEAM_OF[n]) + "</span></div>";
   }).join("");
   document.getElementById("main").innerHTML =
-    '<div class="pagehead"><h2>数据总览</h2><div class="pagenav"><button id="btnBackup">导出全量备份</button> <button id="btnMerge">合并导入 Excel</button><input type="file" id="mergeFile" accept=".xlsx,.xls,.csv" style="display:none"></div></div>' +
+    '<div class="pagehead"><h2>数据总览</h2><div class="pagenav"><button id="btnGotoMovement">⚑ 异动学员看板</button> <button id="btnBackup">导出全量备份</button> <button id="btnMerge">合并导入 Excel</button><input type="file" id="mergeFile" accept=".xlsx,.xls,.csv" style="display:none"></div></div>' +
     '<div class="stats-grid">' +
     '<div class="stat big"><b>' + active.length + "</b><span>在读学员</span></div>" +
     '<div class="stat"><b>' + all.length + "</b><span>累计录入学员（含退费）</span></div>" +
     Object.keys(TEAMS).map(function (t) { return '<div class="stat"><b>' + byTeam[t].length + '</b><span>' + esc(t) + "团队在读学员</span></div>"; }).join("") +
+    '<div class="stat"><b>' + focus.length + '</b><span>需重点跟盯学员 · 异动占比 ' + focusRate + '%</span></div>' +
     '<div class="stat"><b>' + risk.length + '</b><span>失联风险学员</span></div>' +
     '<div class="stat"><b>' + layers.S + "</b><span>S级重点转介绍学员</span></div>" +
     '<div class="stat"><b>' + wechatRate + '%</b><span>在读学员家长加微率（' + wechatAdded + "人）</span></div>" +
@@ -2516,6 +2703,7 @@ function renderOverview() {
     Object.keys(LAYER_RULE).map(function (k) { return '<div class="stat"><b>' + layers[k] + '</b><span>' + LAYER_RULE[k].label + "</span></div>"; }).join("") +
     "</div></div>";
   document.getElementById("btnBackup").onclick = function () { exportAllBackup(all); };
+  document.getElementById("btnGotoMovement").onclick = function () { switchTab("movement"); };
   document.getElementById("btnMerge").onclick = function () { document.getElementById("mergeFile").click(); };
   document.getElementById("mergeFile").onchange = function () { if (document.getElementById("mergeFile").files[0]) adminMergeExcel(document.getElementById("mergeFile").files[0]); };
 }
@@ -2981,7 +3169,7 @@ async function adminMergeExcel(file) {
 }
 
 /* ---------- 渲染路由 ---------- */
-const RENDER = { overview: renderOverview, basic: renderBasic, tests: renderTests, referral: renderReferral, refund: renderRefund, links: renderLinks, settings: renderSettings };
+const RENDER = { overview: renderOverview, basic: renderBasic, tests: renderTests, referral: renderReferral, refund: renderRefund, movement: renderMovement, links: renderLinks, settings: renderSettings };
 
 function buildNav() {
   const nav = document.getElementById("nav");
