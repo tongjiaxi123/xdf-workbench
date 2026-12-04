@@ -2326,7 +2326,7 @@ function renderReferral() {
     '<div class="legend-item ' + LAYER_RULE.A.cls + '"><b>' + cnt.A + "</b> " + LAYER_RULE.A.label + "</div>" +
     '<div class="legend-item ' + LAYER_RULE.B.cls + '"><b>' + cnt.B + "</b> " + LAYER_RULE.B.label + "</div>" +
     '<div class="legend-item ' + LAYER_RULE.C.cls + '"><b>' + cnt.C + "</b> " + LAYER_RULE.C.label + "</div>" +
-    '<div class="legend-note">分层标准（系统自动判定，2026-12-01 重构）：<b>学员身份 / 推荐工单数量 / 互动性 / 身边同学考研人数 四项满分各 5 分，总分 20 分</b>。总分 = 身份分（校级5 / 班级干部4 / 校园代理3 / 社团干部2 / 无1） + 推荐工单分（推荐 0 人 → 0 分 / 1-2 人 → 3 分 / 3 人及以上 → 5 分） + 互动分（互动配合度高5 / 互动度一般3 / 互动度性低0） + 身边考研人数分（≥5人5 / 3-4人3 / 1-2人1 / 0人0）<br>S级≥16分 · A级11-15分 · B级6-10分 · C级≤5分。标签更新后分层自动刷新，无需手工归类。<br><b>推荐工单数量</b>下拉仍按实际 0-10 记录，系统仅按上述三档折算计分（满分 5 分）。<br><b>身边同学考研人数</b>按 ≥5人 / 3-4人 / 1-2人 / 0人 四档下拉录入，档位与计分标准一一对应（5 / 3 / 1 / 0 分）；历史填写的具体人数会自动归入对应档位。<br><b>多选计分：</b>学员身份 / 互动性可勾选多个标签，身份分与互动分按所选标签中的<b>最高分</b>计（多选好标签不会反而降分）；异动管控标签不计入分层，由单独弹窗维护并在下方风险清单与「模块五 · 异动学员看板」管控。<br><b>重点规则：</b>学员身份含「校园代理」且推荐工单为 0（或未填）时，该学员<b>不进入 S 级·重点层与 A 级·潜力层</b>（最高记为 B 级·培养层）。<br>互动性标签（2026-12-01 更新）：互动配合度高（学习主动性高）/ 互动度一般（常规配合）/ 互动度性低（配合度低），可多选；历史记录中的旧互动标签（作业提交度高 / 出勤率高 / 出勤率预警 / 作业打卡预警 / 失联）按原分值兼容计算，编辑时以「历史值」保留。<br><b>操作列已拆分为「转介绍分层」与「异动管控」两个按钮，分别弹窗维护。</b>异动管控中「正常无异动」「已退费」为<b>状态单选</b>（选中任一个后不能勾选其它异动类型），出勤风险 / 作业打卡风险 / 失联 / 学习配合度低 / 退费异动 五项<b>可多选</b>但与两个状态互斥；勾选「已退费」需二次核实确认，确认后该学员自动转入「模块四 · 退费学员档案」并打开退费信息登记。</div></div>' +
+    '<div class="legend-note">分层标准（系统自动判定，2026-12-01 重构）：<b>学员身份 / 推荐工单数量 / 互动性 / 身边同学考研人数 四项满分各 5 分，总分 20 分</b>。总分 = 身份分（校级5 / 班级干部4 / 校园代理3 / 社团干部2 / 无1） + 推荐工单分（推荐 0 人 → 0 分 / 1-2 人 → 3 分 / 3 人及以上 → 5 分） + 互动分（互动配合度高5 / 互动度一般3 / 互动度性低0） + 身边考研人数分（≥5人5 / 3-4人3 / 1-2人1 / 0人0）<br>S级≥16分 · A级11-15分 · B级6-10分 · C级≤5分。标签更新后分层自动刷新，无需手工归类。<br><b>推荐工单数量</b>下拉仍按实际 0-10 记录，系统仅按上述三档折算计分（满分 5 分）。<br><b>身边同学考研人数</b>按 ≥5人 / 3-4人 / 1-2人 / 0人 四档下拉录入，档位与计分标准一一对应（5 / 3 / 1 / 0 分）；历史填写的具体人数会自动归入对应档位。<br><b>录入与计分（2026-12-04 更新）：</b><b>学员身份</b>中「无干部身份」为<b>单选独占</b>（选中后不能勾选其它身份，勾选任一干部身份时自动取消它），其余 4 项<b>可多选</b>；<b>互动性改为单选下拉</b>。身份分按所选标签中的<b>最高分</b>计（多选好标签不会反而降分），互动分按所选档位计；异动管控标签不计入分层，由单独弹窗维护并在下方风险清单与「模块五 · 异动学员看板」管控。<br><b>重点规则：</b>学员身份含「校园代理」且推荐工单为 0（或未填）时，该学员<b>不进入 S 级·重点层与 A 级·潜力层</b>（最高记为 B 级·培养层）。<br>互动性（2026-12-04 改为单选下拉）：互动配合度高（学习主动性高）/ 互动度一般（常规配合）/ 互动度性低（配合度低）三档单选；历史记录中的旧互动标签（作业提交度高 / 出勤率高 / 出勤率预警 / 作业打卡预警 / 失联）按原分值兼容计算，编辑时以「历史值」选项保留；历史多选记录打开弹窗时自动取评分最高的一项，保存后归为单选且分层评分不下降。<br><b>操作列已拆分为「转介绍分层」与「异动管控」两个按钮，分别弹窗维护。</b>异动管控中「正常无异动」「已退费」为<b>状态单选</b>（选中任一个后不能勾选其它异动类型），出勤风险 / 作业打卡风险 / 失联 / 学习配合度低 / 退费异动 五项<b>可多选</b>但与两个状态互斥；勾选「已退费」需二次核实确认，确认后该学员自动转入「模块四 · 退费学员档案」并打开退费信息登记。</div></div>' +
     '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>学生姓名</th><th>学员编号</th>' +
     (S.role !== "teacher" ? "<th>负责学管</th>" : "") +
     "<th>学员身份</th><th>推荐工单数</th><th>互动性</th><th>身边同学考研人数</th><th>异动管控</th><th>转介绍分层</th><th class=\"sticky-right\">操作</th></tr></thead><tbody>" +
@@ -2344,7 +2344,7 @@ function renderReferral() {
 }
 
 /* ---------- 通用多选下拉：触发条 + 复选框浮层（2026-12-01） ---------- */
-function mpickHTML(id, label, opts, sel, extra, singles) {
+function mpickHTML(id, label, opts, sel, extra, singles, groupLabels) {
   const chosen = splitTags(sel);
   const singleSet = singles || [];
   /* 历史值兜底：已选值不在当前选项名单中（如旧版互动性 5 项标签）时，追加为可勾选项并标注「历史值」，避免编辑保存时丢失 */
@@ -2365,9 +2365,11 @@ function mpickHTML(id, label, opts, sel, extra, singles) {
   /* 传入 singles 时按「状态单选 / 异动类型多选」两段分组渲染，单选项用圆形 radio 视觉并打 data-single 供互斥逻辑识别 */
   let panel = "";
   if (singleSet.length) {
-    panel = '<div class="mpick-group">状态（单选 · 选中后不能勾选其它异动类型）</div>' +
+    /* 分组标题默认用于「异动管控」；学员身份传 groupLabels 自定义，避免写成状态/异动类型的文案 */
+    const g = groupLabels || ["状态（单选 · 选中后不能勾选其它异动类型）", "异动类型（可多选 · 与上方状态互斥）"];
+    panel = '<div class="mpick-group">' + esc(g[0]) + '</div>' +
       allOpts.filter(function (v) { return singleSet.indexOf(v) >= 0; }).map(optHTML).join("") +
-      '<div class="mpick-group">异动类型（可多选 · 与上方状态互斥）</div>' +
+      '<div class="mpick-group">' + esc(g[1]) + '</div>' +
       allOpts.filter(function (v) { return singleSet.indexOf(v) < 0; }).map(optHTML).join("");
   } else {
     panel = allOpts.map(optHTML).join("");
@@ -2431,13 +2433,38 @@ function normalizeMovements(arr) {
   if (a.indexOf("正常无异动") >= 0) return ["正常无异动"];
   return a.filter(function (v) { return v !== "正常无异动" && v !== "已退费"; });
 }
+/* 学员身份互斥归一化（2026-12-04a）：「无干部身份」为单选独占项。
+   历史「无干部身份 + 其它干部身份」矛盾记录 → 保留具体干部身份（信息更完整且评分不下降），
+   等价于用户规则「选择其它身份时自动取消无干部身份」；仅当只选了无干部身份时才保留它。 */
+function normalizeIdentities(arr) {
+  const a = splitTags(arr);
+  if (a.indexOf("无干部身份") < 0) return a;
+  const rest = a.filter(function (v) { return v !== "无干部身份"; });
+  return rest.length ? rest : ["无干部身份"];
+}
+/* 互动性单选值（2026-12-04a）：历史多选记录取评分最高的一项作为下拉初值，
+   保证改为单选后保存不会让分层评分下降；旧 5 档标签按 ACT_SCORE 兼容。 */
+function interactionOne(ref) {
+  const a = interactionsOf(ref);
+  if (!a.length) return "";
+  let best = a[0];
+  a.forEach(function (v) { if ((ACT_SCORE[v] || 0) > (ACT_SCORE[best] || 0)) best = v; });
+  return best;
+}
 
 /* ---------- 模块三弹窗（2026-12-03e 拆分）：转介绍分层 / 异动管控 各自独立弹窗 ---------- */
 /* ① 转介绍分层：只维护 学员身份 / 推荐工单数量 / 互动性 / 身边同学考研人数，
       不改动 movements 与 refund，避免覆盖另一弹窗已保存的异动标签 */
 function openLayerModal(rec) {
   const f = rec.referral || {};
-  const idSel = identitiesOf(f), itSel = interactionsOf(f);
+  const idSel = normalizeIdentities(identitiesOf(f));
+  const itOne = interactionOne(f);
+  /* 互动性单选下拉：空项 + 新 3 档 + 历史旧 5 档兜底（标注「历史值」，避免打开弹窗时旧数据丢失） */
+  const itAll = INTERACTIONS.slice(), itLegacy = [];
+  interactionsOf(f).forEach(function (v) { if (itAll.indexOf(v) < 0) { itAll.push(v); itLegacy.push(v); } });
+  const itOpts = '<option value="">— 请选择 —</option>' + itAll.map(function (v) {
+    return '<option value="' + esc(v) + '"' + (itOne === v ? " selected" : "") + '>' + esc(v) + (itLegacy.indexOf(v) >= 0 ? "（历史值）" : "") + '</option>';
+  }).join("");
   const tkOpts = '<option value="">— 请选择 —</option>' + Array.from({ length: 11 }, function (_, i) {
     return '<option value="' + i + '"' + (String(f.tickets) === String(i) ? " selected" : "") + '>' + i + '</option>';
   }).join("");
@@ -2451,22 +2478,26 @@ function openLayerModal(rec) {
     '<div class="frow">' +
     '<div><label>推荐工单数量（0-10）</label><select id="rfTickets">' + tkOpts + '</select><div class="hintbox">计分：0 人 → 0 分 / 1-2 人 → 3 分 / 3 人及以上 → 5 分</div></div>' +
     '<div><label>身边同学考研人数 *</label><select id="rfPeers">' + pkOpts + '</select><div class="hintbox">计分：≥5 人 → 5 分 / 3-4 人 → 3 分 / 1-2 人 → 1 分 / 0 人 → 0 分</div></div></div>' +
-    mpickHTML("rfId", "学员身份 *（可多选）", IDENTITIES, idSel) +
-    mpickHTML("rfIt", "互动性 *（可多选）", INTERACTIONS, itSel) +
-    '<div class="hint">保存后系统将按统一标准自动刷新转介绍分层（四项满分各 5 分、总分 20 分）：身份分（取所选最高）+ 推荐工单分（三档折算）+ 互动分（取所选最高）+ 考研人数分；身份含「校园代理」且推荐工单为 0 时不进入重点层 / 潜力层。<br>本弹窗仅调整<b>转介绍分层</b>相关信息；异动管控标签请点操作列「异动管控」按钮单独维护。</div>' +
+    mpickHTML("rfId", "学员身份 *（「无干部身份」单选独占，其余可多选）", IDENTITIES, idSel,
+      '<div class="hintbox">「无干部身份」为<b>单选独占</b>：选中后不能勾选其它身份；勾选任一干部身份时会自动取消「无干部身份」。其余 4 项可多选，身份分按所选最高计。</div>',
+      ["无干部身份"],
+      ["无干部身份（单选 · 与其它身份互斥）", "干部身份（可多选 · 选中后自动取消「无干部身份」）"]) +
+    '<div class="frow"><div><label>互动性 *（单选）</label><select id="rfIt">' + itOpts + '</select>' +
+      '<div class="hintbox">计分：互动配合度高（学习主动性高）→ 5 分 / 互动度一般（常规配合）→ 3 分 / 互动度性低（配合度低）→ 0 分</div></div></div>' +
+    '<div class="hint">保存后系统将按统一标准自动刷新转介绍分层（四项满分各 5 分、总分 20 分）：身份分（取所选最高）+ 推荐工单分（三档折算）+ 互动分（按所选档位）+ 考研人数分；身份含「校园代理」且推荐工单为 0 时不进入重点层 / 潜力层。<br>本弹窗仅调整<b>转介绍分层</b>相关信息；异动管控标签请点操作列「异动管控」按钮单独维护。</div>' +
     "</div>" +
     '<div class="modal-foot"><button class="primary" id="rfSave">保存</button><button id="rfCancel">取消</button></div>');
   document.getElementById("rfCancel").onclick = closeModal;
-  bindMPick("rfId"); bindMPick("rfIt");
+  bindMPick("rfId");
   document.getElementById("rfSave").onclick = async function () {
-    const identities = mpickValues("rfId");
-    const interactions = mpickValues("rfIt");
+    const identities = normalizeIdentities(mpickValues("rfId"));
+    const interaction = document.getElementById("rfIt").value;
     const peers = document.getElementById("rfPeers").value;
     const tickets = document.getElementById("rfTickets").value;
-    if (!identities.length || !interactions.length || peers === "") { toast("学员身份、互动性、身边考研人数为必填", "err"); return; }
+    if (!identities.length || !interaction || peers === "") { toast("学员身份、互动性、身边考研人数为必填", "err"); return; }
     rec.referral = Object.assign({}, rec.referral || {});
     setTags(rec.referral, "identity", identities);
-    setTags(rec.referral, "interaction", interactions);
+    setTags(rec.referral, "interaction", [interaction]);
     rec.referral.tickets = tickets;
     rec.referral.peers = peers;
     closeModal();
