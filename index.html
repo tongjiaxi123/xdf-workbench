@@ -1262,13 +1262,31 @@ function bindBasicFilterBar() {
   if (a) a.onchange = function () { S.filters.team = a.value; renderTab(); };
   if (b) b.onchange = function () { S.filters.teacher = b.value; renderTab(); };
   if (c) {
-    c.oninput = function () {
+    /* 中文输入法（IME）组合保护（2026-12-05b）：
+       重绘会整块重建 #main（含本输入框），拼音组合进行到一半 DOM 被替换，
+       浏览器会把未确认的拼音字母强制上屏。故组合期间不安排任何重绘，
+       组合结束后（compositionend）再统一防抖搜索。 */
+    let composing = false;
+    c.addEventListener("compositionstart", function () { composing = true; clearTimeout(S._kwT); });
+    c.addEventListener("compositionend", function () {
+      composing = false;
       S.basicKw = c.value;
       clearTimeout(S._kwT);
       S._kwT = setTimeout(function () { S._kwFocus = true; renderTab(); }, 280);
+    });
+    c.oninput = function (e) {
+      S.basicKw = c.value;
+      clearTimeout(S._kwT);
+      if (composing || (e && (e.isComposing || e.keyCode === 229))) return; /* 组合中不重绘 */
+      S._kwT = setTimeout(function () { S._kwFocus = true; renderTab(); }, 280);
     };
-    c.onchange = function () { clearTimeout(S._kwT); S._kwFocus = false; S.basicKw = c.value; renderTab(); };
-    c.onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); clearTimeout(S._kwT); S._kwFocus = false; S.basicKw = c.value; renderTab(); } };
+    c.onchange = function () { if (composing) return; clearTimeout(S._kwT); S._kwFocus = false; S.basicKw = c.value; renderTab(); };
+    c.onkeydown = function (e) {
+      /* 输入法选字时的 Enter（keyCode 229 / isComposing）不触发搜索，避免打断组合 */
+      if (e.key === "Enter" && !composing && !e.isComposing && e.keyCode !== 229) {
+        e.preventDefault(); clearTimeout(S._kwT); S._kwFocus = false; S.basicKw = c.value; renderTab();
+      }
+    };
   }
   document.querySelectorAll("#main .bf-dim").forEach(function (s) {
     s.onchange = function () {
