@@ -190,6 +190,11 @@ button.bf-x{border:none;background:none;color:var(--muted);font-size:16px;cursor
 td.empty{text-align:center;color:var(--muted);padding:30px!important}
 td.num{text-align:right;font-variant-numeric:tabular-nums}
 td.actions{white-space:nowrap}
+/* 模块一 · 学员基本信息表：表头与内容统一居中对齐（2026-12-05），仅作用于 basic-tbl，不影响其它模块表格 */
+.tbl.basic-tbl th,.tbl.basic-tbl td{text-align:center}
+.tbl.basic-tbl td.num,.tbl.basic-tbl td.empty{text-align:center}
+.tbl.basic-tbl th .th-lab,.tbl.basic-tbl th .th-funnel{vertical-align:middle}
+.tbl.basic-tbl td.note-td .note-box,.tbl.basic-tbl td.note-td .note-txt,.tbl.basic-tbl td.note-td .note-foot{text-align:center}
 .nowrap{white-space:nowrap}
 .muted{color:var(--muted)}.small{font-size:12px}
 .tag{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;margin:1px 2px 1px 0}
@@ -1490,9 +1495,37 @@ function basicRowHTML(r) {
     '<td class="actions">' + (canEditRec(r) ? '<button class="mini primary" data-act="edit" data-id="' + r.id + '">✎ 修改信息</button> <button class="mini danger" data-act="del" data-id="' + r.id + '">删除</button>' : '<span class="muted">只读</span>') + "</td>" +
     "</tr>";
 }
+/* 模块一学员列表排序（2026-12-05）：未填写报名时间的学员置顶，其余按报名时间从早到晚（升序）依次往下。
+   报名时间可能是 YYYY-MM-DD（表单/导入）、YYYY/M/D、YYYY年M月D日、YYYYMMDD 或 Excel 日期序列号，
+   统一归一为可比较的 YYYYMMDD 数值；无法识别的按「未填写」处理，置顶等待学管补录。 */
+function enrollDateKey(r) {
+  const s = String(((r.basic || {}).enrollDate) || "").trim();
+  if (!s || s === "（未填）") return 0;
+  const m = s.match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
+  if (m) return (+m[1]) * 10000 + (+m[2]) * 100 + (+m[3]);
+  const m2 = s.match(/^(\d{4})(\d{2})(\d{2})$/);
+  if (m2) return (+m2[1]) * 10000 + (+m2[2]) * 100 + (+m2[3]);
+  if (/^\d{5}(\.\d+)?$/.test(s)) {
+    const n = +s;
+    if (n > 20000 && n < 80000) {
+      try { const o = XLSX.SSF.parse_date_code(n); if (o && o.y) return o.y * 10000 + o.m * 100 + o.d; } catch (e) { /* 视为未填写 */ }
+    }
+  }
+  const m3 = s.match(/(\d{4})/);
+  if (m3) return (+m3[1]) * 10000;
+  return 0;
+}
+function basicSortCompare(a, b) {
+  const ka = enrollDateKey(a), kb = enrollDateKey(b);
+  const ea = ka === 0, eb = kb === 0;
+  if (ea !== eb) return ea ? -1 : 1;                    /* 未填写报名时间 → 固定在最上面 */
+  if (ea && eb) return (b.createdAt || 0) - (a.createdAt || 0);  /* 都未填：保持原「最新录入在前」 */
+  if (ka !== kb) return ka - kb;                        /* 报名时间从早到晚 */
+  return (b.createdAt || 0) - (a.createdAt || 0);      /* 同一天：最新录入在前 */
+}
 function renderBasic() {
   const base = bfBase();
-  const list = applyBasicColFilters(base).slice().sort(function (a, b) { return b.createdAt - a.createdAt; });
+  const list = applyBasicColFilters(base).slice().sort(basicSortCompare);
   renderWechatBoard(list, base);
 }
 function wechatRowHTML(n, st) {
@@ -1520,12 +1553,12 @@ function renderWechatBoard(list, base) {
     (S.role !== "teacher" ? "" : '<button class="primary" id="btnAdd">＋ 新增报名学员</button>') +
     (S.role === "admin" ? '<button class="primary" id="btnAdd">＋ 新增学员（代录）</button>' : "") +
     '<button class="primary" id="btnImportBasic">⬆ 批量导入基础信息</button><button id="btnExport1">导出 Excel</button></div></div>' +
-    '<div class="hint">首次录入有误可随时更正：点击表格最右侧「✎ 修改信息」即可修改该学员的全部基础信息（含学生姓名、学员编号、学生电话、性别、身份证号、生源地、本科学院、是否住宿、专业课学管、考季、报名科目、四六级成绩、院校专业等；「是否住宿」仅「集训营」项目可选）；先选<b>报名项目</b>（无忧走读 / 集训营）再选对应<b>报名课程</b>班次；选择「报名科目」后可在弹窗内填写<b>各科目标分数</b>（政治 100 / 英语 100 / 数学 150 / 专业课 150、300 或 400 满分制），用于「模块二 · 学情诊断报告」的目标对比；「家长微信」列可直接下拉切换「是 / 否」，切换后加微率看板即时刷新。也可点右上角「<b>⬆ 批量导入基础信息</b>」直接导入学管日常使用的《学员档案一表通》Excel，系统按「学员编号 + 姓名」自动匹配并填充。列表支持<b>按维度筛选</b>：点击表头列名旁的 ▾ 或上方下拉，按考季 / 报名项目 / 报名课程 / 报名科目 / 家长微信 / 负责学管等维度调取学员，可多个条件叠加，「导出 Excel」仅导出当前筛选结果。左侧「学生姓名 / 学员编号」两列已固定，横向滚动查看其它信息时始终可见。<b>「备注」列</b>显示该学员最新一条备注，点击备注框即可写新备注，并在弹窗中查看全部历史备注的内容、时间与记录人（保存后自动同步云端）。<br>本列表仅显示在读学员：已确认退费的学员自动移出，档案见「模块四 · 退费学员档案」；如需恢复，可在模块四撤销退费。</div>' +
+    '<div class="hint">首次录入有误可随时更正：点击表格最右侧「✎ 修改信息」即可修改该学员的全部基础信息（含学生姓名、学员编号、学生电话、性别、身份证号、生源地、本科学院、是否住宿、专业课学管、考季、报名科目、四六级成绩、院校专业等；「是否住宿」仅「集训营」项目可选）；先选<b>报名项目</b>（无忧走读 / 集训营）再选对应<b>报名课程</b>班次；选择「报名科目」后可在弹窗内填写<b>各科目标分数</b>（政治 100 / 英语 100 / 数学 150 / 专业课 150、300 或 400 满分制），用于「模块二 · 学情诊断报告」的目标对比；「家长微信」列可直接下拉切换「是 / 否」，切换后加微率看板即时刷新。也可点右上角「<b>⬆ 批量导入基础信息</b>」直接导入学管日常使用的《学员档案一表通》Excel，系统按「学员编号 + 姓名」自动匹配并填充。列表支持<b>按维度筛选</b>：点击表头列名旁的 ▾ 或上方下拉，按考季 / 报名项目 / 报名课程 / 报名科目 / 家长微信 / 负责学管等维度调取学员，可多个条件叠加，「导出 Excel」仅导出当前筛选结果。<b>列表顺序</b>：<b>未填写「报名时间」的学员固定在最上面</b>（便于及时补录），其余学员按报名时间<b>从早到晚</b>依次向下排列，同一天报名的按录入先后排列；表格表头与内容统一居中对齐。左侧「学生姓名 / 学员编号」两列已固定，横向滚动查看其它信息时始终可见。<b>「备注」列</b>显示该学员最新一条备注，点击备注框即可写新备注，并在弹窗中查看全部历史备注的内容、时间与记录人（保存后自动同步云端）。<br>本列表仅显示在读学员：已确认退费的学员自动移出，档案见「模块四 · 退费学员档案」；如需恢复，可在模块四撤销退费。</div>' +
     '<div class="card"><div class="card-head"><h3>家长加微率统计看板</h3><span class="muted small">已添加家长微信学员 / 该学管在读学员数（随筛选联动，已退费学员不计入）</span></div>' +
-    '<div class="tbl-wrap" style="border:none"><table class="tbl"><thead><tr><th>学管</th><th>团队</th><th>在读学员数</th><th>已添加家长微信</th><th>加微率</th><th>完成度</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
+    '<div class="tbl-wrap" style="border:none"><table class="tbl basic-tbl"><thead><tr><th>学管</th><th>团队</th><th>在读学员数</th><th>已添加家长微信</th><th>加微率</th><th>完成度</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
     '<div class="legend-note" style="margin-top:10px">整体加微率：<b>' + rate + "%</b>（" + added + "/" + total + " 名在读学员已添加家长微信） · 加微率≥80% 优秀 · ≥50% 良好 · ≥30% 待提升 · &lt;30% 需重点关注</div></div>" +
     basicFilterBarHTML(allRows, list.length) +
-    '<div class="tbl-wrap"><table class="tbl"><thead>' + basicHeadHTML() + "</thead><tbody>" +
+    '<div class="tbl-wrap"><table class="tbl basic-tbl"><thead>' + basicHeadHTML() + "</thead><tbody>" +
     (list.map(basicRowHTML).join("") || '<tr><td colspan="27" class="empty">' + (hasBf() ? "当前筛选条件下无匹配学员，可点上方「✕ 清除全部筛选」恢复全部数据" : "暂无在读学员数据（已确认退费的学员见模块四 · 退费学员档案）") + "</td></tr>") +
     "</tbody></table></div>" +
     '<div class="count">显示 <b>' + list.length + "</b> / 共 " + allRows.length + " 名在读学员" + (hasBf() ? ' · <span class="muted">当前为筛选结果，导出 Excel 仅包含所列学员</span>' : "") + "</div>";
