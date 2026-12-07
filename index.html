@@ -2039,9 +2039,17 @@ function normalizeCourseCell(c) {
   const raw = String(c == null ? "" : c).trim();
   if (!raw) return "";
   const all = CAMP_COURSES.concat(WUYOU_COURSES);
-  const stripped = raw.replace(/[\s\u3000]+/g, "").replace(/^\d{2}/, "");
-  const i = all.map(function (x) { return x.replace(/[\s\u3000]+/g, ""); }).indexOf(stripped);
-  return i >= 0 ? all[i] : raw;
+  const bare = function (x) { return String(x).replace(/[\s\u3000]+/g, ""); };
+  const stripped = bare(raw).replace(/^\d{2}/, "");
+  const i = all.map(bare).indexOf(stripped);
+  if (i >= 0) return all[i];
+  /* 集训营班次简称（2026-12-07）：全年1营 / 半年2营 / OMO1营 → 清单内对应「xx集训营 N 班」 */
+  const m = stripped.match(/^(全年|半年|omo)(\d{1,2})营$/i);
+  if (m) {
+    const j = all.map(bare).indexOf(m[1].toLowerCase() + "集训营" + m[2] + "班");
+    if (j >= 0) return all[j];
+  }
+  return raw;
 }
 function deriveProjectFromClass(c) {
   const t = String(c == null ? "" : c);
@@ -2055,7 +2063,7 @@ function basicVal(v) {
 }
 async function importBasicExcel(file, owner, done) {
   const items = [];
-  const LABELS = { studentPhone: "学生电话", proTutor: "专业课学管", consultant: "收款顾问", amount: "报名金额", enrollDate: "报名时间", season: "考季", course: "报名课程", project: "报名项目", boarding: "是否住宿", subjects: "报名科目", cet4: "四级成绩", cet6: "六级成绩", undergrad: "本科院校", major: "本科专业", targetSchool: "目标院校", targetMajor: "目标专业", gender: "性别", idCard: "身份证号", origin: "生源地", undergradCollege: "本科学院" };
+  const LABELS = { studentPhone: "学生电话", proTutor: "专业课学管", consultant: "收款顾问", amount: "报名金额", enrollDate: "报名时间", season: "考季", course: "报名课程", project: "报名项目", boarding: "是否住宿", subjects: "报名科目", cet4: "四级成绩", cet6: "六级成绩", undergrad: "本科院校", major: "本科专业", targetSchool: "目标院校", targetMajor: "目标专业", gender: "性别", idCard: "身份证号", origin: "生源地", undergradCollege: "本科学院", parentWechat: "家长微信" };
   let okN = 0, newN = 0, skipN = 0, dupN = 0;
   const processed = {};
   try {
@@ -2072,23 +2080,38 @@ async function importBasicExcel(file, owner, done) {
         if (line.indexOf("姓名") >= 0 && line.indexOf("学员编号") >= 0) { hIdx = r; break; }
       }
       if (hIdx < 0) continue;
-      const h3 = grid[hIdx] || [], h4 = grid[hIdx + 1] || [];
+      const h3 = grid[hIdx] || [];
+      /* 表头占一行或两行均可（2026-12-07 修）：先用表头行本身粗定位姓名/编号列，判断下一行
+         是否已是学员数据。旧逻辑无条件把下一行拼进表头匹配，单行表头时数据里含「学院」等
+         关键词（如本科院校值为「xx学院」）会把列误判成「本科学院」。 */
+      const nx = grid[hIdx + 1] || [];
+      const nxText = nx.map(normCell).join("|");
+      const nameC0 = h3.findIndex(function (x) { return normCell(x).indexOf("姓名") >= 0; });
+      const sidC0 = h3.findIndex(function (x) { return normCell(x).indexOf("学员编号") >= 0; });
+      const nxName = nameC0 >= 0 ? String(nx[nameC0] == null ? "" : nx[nameC0]).trim() : "";
+      const nxSid = sidC0 >= 0 ? String(nx[sidC0] == null ? "" : nx[sidC0]).trim() : "";
+      /* （必填）/↓/— 等占位文字不算学员数据；编号列需含数字才视为数据行 */
+      const nxNameReal = nxName.replace(/[（(【\[][^）)】\]]*[）)】\]]/g, "").replace(/[—－–\-~～↓↑*＊•·]+/g, "").trim();
+      const nxSidReal = /\d/.test(nxSid);
+      const row2IsData = nxText.indexOf("编号") < 0 && nxText.indexOf("姓名") < 0 && !!(nxNameReal || nxSidReal);
+      const h4 = row2IsData ? [] : (grid[hIdx + 1] || []);
       const col = {};
       const ncols = Math.max(h3.length, h4.length);
       for (let c = 0; c < ncols; c++) {
-        const h = normCell(h3[c]) + " " + normCell(h4[c]);
+        const h = normCell(h3[c]) + (h4.length ? " " + normCell(h4[c]) : "");
         let k = "";
         if (h.indexOf("学员编号") >= 0) k = "sid";
         else if (h.indexOf("专业课学管") >= 0 || (h.indexOf("专业课") >= 0 && h.indexOf("学管") >= 0)) k = "proTutor";
-        else if (h.indexOf("手机") >= 0) k = "studentPhone";
+        else if (h.indexOf("手机") >= 0 || (h.indexOf("电话") >= 0 && h.indexOf("家长") < 0)) k = "studentPhone";
         else if (h.indexOf("顾问") >= 0) k = "consultant";
-        else if (h.indexOf("实缴金额") >= 0) k = "amount";
-        else if (h.indexOf("缴费时间") >= 0) k = "enrollDate";
+        else if (h.indexOf("实缴金额") >= 0 || h.indexOf("报名金额") >= 0) k = "amount";
+        else if (h.indexOf("缴费时间") >= 0 || h.indexOf("报名时间") >= 0) k = "enrollDate";
         else if (h.replace(/\s+/g, "").indexOf("考季") === 0) k = "season";
         else if (h.indexOf("报名项目") >= 0) k = "project";
-        else if (h.indexOf("班级") >= 0) k = "course";
+        else if (h.indexOf("班级") >= 0 || h.indexOf("报名课程") >= 0) k = "course";
         else if (h.indexOf("住宿") >= 0 && h.indexOf("住宿费") < 0) k = "boarding";
         else if (h.indexOf("报名科目") >= 0 && h.indexOf("未报名") < 0) k = "subjects";
+        else if (h.indexOf("家长微信") >= 0) k = "parentWechat";
         else if (h.indexOf("四六级") >= 0) k = "cet";
         else if (h.indexOf("身份证") >= 0) k = "idCard";
         else if (h.indexOf("生源地") >= 0) k = "origin";
@@ -2102,13 +2125,7 @@ async function importBasicExcel(file, owner, done) {
         if (k && col[k] === undefined) col[k] = c;
       }
       if (col.name === undefined && col.sid === undefined) continue;
-      /* 表头占一行或两行均可：下一行若已是学员数据（姓名/编号列有值且不含表头词），直接从下一行开始 */
-      let dataStart = hIdx + 2;
-      const nx = grid[hIdx + 1] || [];
-      const nxText = nx.map(normCell).join("|");
-      const nxName = col.name === undefined ? "" : String(nx[col.name] == null ? "" : nx[col.name]).trim();
-      const nxSid = col.sid === undefined ? "" : String(nx[col.sid] == null ? "" : nx[col.sid]).trim();
-      if (nxText.indexOf("编号") < 0 && nxText.indexOf("姓名") < 0 && (nxName || nxSid)) dataStart = hIdx + 1;
+      const dataStart = row2IsData ? hIdx + 1 : hIdx + 2;
       for (let r = dataStart; r < grid.length; r++) {
         const row = grid[r] || [];
         const get = function (k) { return col[k] === undefined ? "" : String(row[col[k]] == null ? "" : row[col[k]]).trim(); };
@@ -2190,6 +2207,9 @@ async function importBasicExcel(file, owner, done) {
         { const subs = parseSubjectsCell(get("subjects")); if (subs.length && JSON.stringify(subs) !== JSON.stringify(rec.basic.subjects || [])) { rec.basic.subjects = subs; applied.push("subjects"); } }
         const boardCell = String(get("boarding"));
         if ((boardCell === "是" || boardCell === "否") && rec.basic.project === "集训营") put("boarding", boardCell);
+        /* 家长微信（2026-12-07）：是/否 才写入，同步加微率看板 */
+        const pwCell = basicVal(get("parentWechat"));
+        if (pwCell === "是" || pwCell === "否") put("parentWechat", pwCell);
         if (!rec.team) rec.team = TEAM_OF[rec.owner] || rec.team || "";
         rec.updatedAt = Date.now();
         await Store.save(rec);
@@ -2220,7 +2240,7 @@ function openBasicImportModal() {
     '<h3>⬆ 批量导入基础信息</h3>' +
     '<div class="imp-steps">' +
       '<div class="hint" style="margin-bottom:10px">直接选择学管日常使用的<b>《学员档案一表通》</b>Excel 文件即可：支持一个文件里<b>多个班级 sheet 一次全部导入</b>，各 sheet 表头位置不同也能自动识别，无需事先整理格式。</div>' +
-      '<div class="imp-rules"><b>自动识别列：</b>姓名、学员编号、手机号→学生电话、专业课学管、顾问→收款顾问、实缴金额→报名金额、缴费时间→报名时间、考季（28 / 27转28 等写法均可）、<b>报名项目</b>、班级→报名课程（清单没有的班名按原文写入）、XDF报名科目→报名科目（自动换算科目组合）、四六级成绩、毕业院校 / 本科院校→本科院校、<b>性别、身份证→身份证号、生源地、学院→本科学院、毕业专业 / 本科专业→本科专业、是否住宿（仅集训营项目写入）</b>、目标大学→目标院校、目标专业。表头占<b>一行或两行</b>均可自动识别，无需事先调整格式。<br>' +
+      '<div class="imp-rules"><b>自动识别列：</b>姓名、学员编号、手机号 / 学生电话→学生电话、专业课学管、顾问→收款顾问、实缴金额 / 报名金额→报名金额、缴费时间 / 报名时间→报名时间、考季（28 / 27转28 等写法均可）、<b>报名项目</b>、班级 / 报名课程→报名课程（<b>全年1营、半年2营、OMO1营等简称自动对应班次清单</b>；清单没有的班名按原文写入）、XDF报名科目→报名科目（自动换算科目组合）、四六级成绩、毕业院校 / 本科院校→本科院校、<b>性别、身份证→身份证号、生源地、学院→本科学院、毕业专业 / 本科专业→本科专业、是否住宿（仅集训营项目写入）、家长微信（是 / 否）</b>、目标大学→目标院校、目标专业。表头占<b>一行或两行</b>均可自动识别，无需事先调整格式。<br>' +
       '<b>导入规则：</b>① 导入前按「<b>学员编号 + 姓名</b>」逐行匹配已有学员（姓名后缀如「（春季营地四级）」会自动去掉后再比对）：<b class="imp-hl">已有学员不重复建档，而是用文件里有值的信息覆盖更新</b>（更新项会在结果表逐行列出；空白单元格不清空已有信息；编号匹配到但姓名不一致时只更新不改动姓名并提醒核对）。② 工作台还没有的学员才自动新增档案（该行需有学员编号）；<b>同一文件里重复出现的学员行只有第一行生效</b>，其余标「🔁 重复」跳过。③ 更新时「考季 / 报名课程 / 报名科目 / 报名项目」文件里有值也会覆盖（课程更新会联动推导报名项目）；「是否住宿」仅集训营项目写入。④ 其余列（家长电话、本科门类、目标学院、优惠方案、服务跟踪、转介绍等）不做处理；文件里没有的基础信息，请学管后续在「✎ 修改信息」中单独填写。<br>' +
       '导入完成后下方会逐行列出「新增 / 更新 / 重复 / 跳过」结果，便于核对。</div>' +
       ownerSel +
