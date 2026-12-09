@@ -241,9 +241,58 @@ td.actions{white-space:nowrap}
 .ratefill{height:100%;background:var(--brand);border-radius:999px;transition:width .3s}
 .legend-item{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:8px;margin:0 8px 8px 0;font-size:13px}
 .legend-item b{font-size:16px}
-.legend-note{font-size:12px;color:var(--muted);line-height:1.7}
+.legend-note{font-size:12px;color:var(--muted);line-height:1.7;margin-top:2px;padding-top:12px;border-top:1px dashed var(--line)}
+.legend-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.legend-items{flex:1;min-width:240px}
+.legend-toggle{background:#fff;border:1px solid #e8d2d7;color:var(--brand);border-radius:8px;padding:5px 11px;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap;margin-bottom:8px}
+.legend-toggle:hover{background:var(--brand-soft);border-color:var(--brand)}
+.legend-toggle .caret{display:inline-block;margin-right:4px;transition:transform .15s}
+.legend-toggle.open .caret{transform:rotate(90deg)}
 .riskbox{background:var(--card);border:1px solid #f3c2c2;border-radius:12px;padding:14px 16px;margin-top:14px}
 .riskbox h4{color:var(--red);margin-bottom:8px}
+
+/* 模块三 · 周维护日报（2026-12-09） */
+.wk-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 16px 12px;margin-bottom:14px}
+.wk-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.wk-head h3{font-size:15px}
+.wk-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wk-nav .wk-range{font-size:12.5px;color:#4b5c78;background:#f3f6fa;border-radius:7px;padding:5px 10px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wk-nav button{background:#fff;border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:12.5px;cursor:pointer;color:#4b5c78}
+.wk-nav button:hover:not(:disabled){border-color:var(--brand);color:var(--brand)}
+.wk-nav button:disabled{opacity:.45;cursor:not-allowed}
+.wk-nav button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.wk-sub{color:var(--muted);font-size:12px;line-height:1.6;margin-bottom:10px}
+.wk-trend{display:flex;gap:8px;align-items:stretch;margin:2px 0 12px}
+.wk-trend-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0}
+.wk-trend-bar{width:100%;height:74px;display:flex;flex-direction:column-reverse;justify-content:flex-start;background:#f4f6f9;border-radius:6px;overflow:hidden}
+.wk-trend-bar i{display:block;width:100%;flex:none}
+.wk-trend-bar i + i{box-shadow:0 -1.5px 0 #fff}
+.wk-trend-bar i.layer-S{background:#991b1b}
+.wk-trend-bar i.layer-A{background:#ef4444}
+.wk-trend-bar i.layer-B{background:#f59e0b}
+.wk-trend-bar i.layer-C{background:#94a3b8}
+.wk-trend-x{font-size:11px;color:var(--muted);text-align:center;line-height:1.35;white-space:nowrap}
+.wk-trend-n{font-size:12.5px;font-weight:700;color:#4b5c78;font-variant-numeric:tabular-nums;min-height:17px}
+.wk-trend-item.today .wk-trend-n,.wk-trend-item.today .wk-trend-x{color:var(--brand);font-weight:700}
+.wk-trend-item.today .wk-trend-bar{box-shadow:0 0 0 2px var(--brand-soft)}
+.wk-table-wrap{overflow-x:auto}
+table.wk-tbl{min-width:720px;width:100%;border-collapse:collapse}
+table.wk-tbl th,table.wk-tbl td{border-bottom:1px solid #f0f3f7;padding:8px 6px;text-align:center;font-size:12.5px;vertical-align:top}
+table.wk-tbl th{background:#f8fafc;color:#5b6b83;font-weight:600;white-space:nowrap;font-size:12px}
+table.wk-tbl th.owner,table.wk-tbl td.owner{text-align:left;padding-left:12px;white-space:nowrap}
+table.wk-tbl td.owner{font-weight:600;color:var(--txt);font-size:13px}
+table.wk-tbl td.owner .wk-team{display:block;font-weight:400;font-size:11px;color:var(--muted);margin-top:2px}
+table.wk-tbl th.today,table.wk-tbl td.today{background:#fff6f7}
+table.wk-tbl .wk-th-md{font-weight:400;color:#9aa4b2;font-size:11px}
+table.wk-tbl td.wk-cell b{font-size:15px;color:var(--txt);font-variant-numeric:tabular-nums;line-height:1.3}
+table.wk-tbl td.wk-cell.zero b{color:#c7ced8;font-weight:500;font-size:13px}
+table.wk-tbl td.wk-cell .wk-mini{display:flex;gap:3px;justify-content:center;margin-top:3px;flex-wrap:wrap}
+.wk-dot{border-radius:4px;padding:0 4px;font-size:10px;font-weight:700;line-height:1.6;white-space:nowrap}
+table.wk-tbl tr.wk-total td{background:#f8fafc;font-weight:700;border-top:2px solid var(--line);padding-top:10px}
+table.wk-tbl tr.wk-total td.owner{color:#5b6b83}
+table.wk-tbl td.wk-tot b{font-size:14px;color:var(--brand)}
+.wk-note{color:var(--muted);font-size:11.5px;line-height:1.65;margin-top:10px}
+.wk-note b{color:#4b5c78}
 
 .hint{background:var(--blue-soft);border-radius:8px;padding:10px 14px;color:#4b5c78;font-size:12.5px;line-height:1.7;margin-bottom:14px}
 .linkcell input{width:100%;min-width:300px;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:12px;color:#4b5c78;background:#fbfcfe}
@@ -872,7 +921,7 @@ const Store = {
 };
 
 /* ---------- 应用状态 ---------- */
-const S = { role: null, me: null, team: null, students: [], tab: "overview", testKw: "", openCards: new Set(), batchOpen: false, filters: { team: "", teacher: "", kw: "" }, basicKw: "", basicCols: {}, mvTag: "" };
+const S = { role: null, me: null, team: null, students: [], tab: "overview", testKw: "", openCards: new Set(), batchOpen: false, filters: { team: "", teacher: "", kw: "" }, basicKw: "", basicCols: {}, mvTag: "", legendOpen: false, weekOffset: 0 };
 
 /* 权限可见性 */
 function visibleStudents() {
@@ -892,6 +941,7 @@ function emptyRec(owner) {
     tests: { entrance: [], monthly: [], stage: [], mock: [] },
     testFull: { entrance: { political: 100, english: 100, math: 150 }, monthly: { political: 100, english: 100, math: 150 }, stage: { political: 100, english: 100, math: 150 }, mock: { political: 100, english: 100, math: 150 } },
     referral: { identities: [], interactions: [], movements: ["正常无异动"], identity: "", interaction: "", movement: "正常无异动", tickets: "", peers: "", refund: { time: "", amount: "", reason: "", confirmed: false } },
+    layerLog: [],
     notes: [],
     createdAt: Date.now(),
     updatedAt: Date.now()
@@ -2385,6 +2435,107 @@ function referralRowHTML(r) {
     '<td><span class="tag ' + L.cls + '"' + (L.capped ? ' title="含「校园代理」且推荐工单为 0：按规则不进入重点层 / 潜力层"' : "") + ">" + L.label + " · " + L.score + "分</span></td>" +
     '<td class="actions">' + (canEditRec(r) ? '<button class="mini" data-layer="' + r.id + '">转介绍分层</button><button class="mini primary" data-mvedit="' + r.id + '">异动管控</button>' : '<span class="muted">只读</span>') + "</td></tr>";
 }
+/* ---------- 模块三 · 周维护日报（2026-12-09） ----------
+   目的：让管理员按「周 × 每日 × 学管」查看分层维护量及分层构成。
+   数据来源：学员记录上的 layerLog（每次保存「转介绍分层」时写入 {t,k,s}），
+   无日志的历史学员回退到 updatedAt 所在日估算，保证上线即可看到本周数据。 */
+function wkPad(n) { return String(n).padStart(2, "0"); }
+function wkYmd(ts) { const d = new Date(ts); if (isNaN(d.getTime())) return ""; return d.getFullYear() + "-" + wkPad(d.getMonth() + 1) + "-" + wkPad(d.getDate()); }
+function wkStartOfWeek(d) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
+function wkAddDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+function wkWd(i) { return ["周一", "周二", "周三", "周四", "周五", "周六", "周日"][i]; }
+function wkMD(d) { return wkPad(d.getMonth() + 1) + "-" + wkPad(d.getDate()); }
+function wkZero() { return { n: 0, S: 0, A: 0, B: 0, C: 0 }; }
+function wkLayerEvents(rec, dayKeys) {
+  const out = {};
+  const log = Array.isArray(rec.layerLog) ? rec.layerLog : [];
+  log.forEach(function (x) {
+    if (!x || !x.t) return;
+    const k = wkYmd(x.t);
+    if (dayKeys.indexOf(k) >= 0) out[k] = x.k || computeLayer(rec.referral).key;
+  });
+  if (!Object.keys(out).length && rec.updatedAt) {
+    const k = wkYmd(rec.updatedAt);
+    if (dayKeys.indexOf(k) >= 0) out[k] = computeLayer(rec.referral).key;
+  }
+  return out;
+}
+function wkStats(offset) {
+  const start = wkAddDays(wkStartOfWeek(new Date()), offset * 7);
+  const days = [], keys = [];
+  for (let i = 0; i < 7; i++) { const d = wkAddDays(start, i); days.push(d); keys.push(wkYmd(d)); }
+  const todayKey = wkYmd(new Date());
+  const recs = visibleStudents().filter(function (r) { return !isRefunded(r); });
+  let owners;
+  if (S.role === "teacher") owners = [S.me];
+  else if (S.role === "leader") owners = (TEAMS[S.team] ? TEAMS[S.team].teachers : []).slice();
+  else owners = ALL_TEACHERS.slice();
+  recs.forEach(function (r) { if (r.owner && owners.indexOf(r.owner) < 0) owners.push(r.owner); });
+  const cells = {}, daily = {};
+  keys.forEach(function (k) { daily[k] = wkZero(); });
+  recs.forEach(function (r) {
+    const ev = wkLayerEvents(r, keys);
+    Object.keys(ev).forEach(function (k) {
+      const L = ev[k];
+      if (!cells[r.owner]) cells[r.owner] = {};
+      const c = cells[r.owner][k] || (cells[r.owner][k] = wkZero());
+      c.n++; if (c[L] != null) c[L]++;
+      daily[k].n++; if (daily[k][L] != null) daily[k][L]++;
+    });
+  });
+  return { start: start, days: days, keys: keys, todayKey: todayKey, owners: owners, cells: cells, daily: daily };
+}
+function weekReportHTML() {
+  const off = S.weekOffset || 0;
+  const w = wkStats(off);
+  const dayTotals = w.keys.map(function (k) { return w.daily[k].n; });
+  const maxN = Math.max(1, Math.max.apply(null, dayTotals));
+  const grand = dayTotals.reduce(function (a, b) { return a + b; }, 0);
+  /* 每日堆叠柱：S 在最顶、C 在最底（column-reverse => 先渲染的贴底） */
+  const trend = w.days.map(function (d, i) {
+    const k = w.keys[i], c = w.daily[k];
+    const segs = ["C", "B", "A", "S"].map(function (lk) {
+      return c[lk] ? '<i class="layer-' + lk + '" style="height:' + (c[lk] / maxN * 100).toFixed(1) + '%" title="' + lk + " 级 · " + c[lk] + ' 人"></i>' : "";
+    }).join("");
+    return '<div class="wk-trend-item' + (k === w.todayKey ? " today" : "") + '">' +
+      '<div class="wk-trend-n">' + c.n + "</div>" +
+      '<div class="wk-trend-bar">' + segs + "</div>" +
+      '<div class="wk-trend-x">' + wkWd(i) + "<br>" + wkMD(d) + "</div></div>";
+  }).join("");
+  const head = '<tr><th class="owner">学管</th>' + w.days.map(function (d, i) {
+    const k = w.keys[i];
+    return '<th class="' + (k === w.todayKey ? "today" : "") + '">' + wkWd(i) + '<br><span class="wk-th-md">' + wkMD(d) + "</span></th>";
+  }).join("") + "<th>本周合计</th></tr>";
+  const body = w.owners.map(function (o) {
+    let tot = 0;
+    const tds = w.keys.map(function (k) {
+      const c = (w.cells[o] || {})[k];
+      const n = c ? c.n : 0;
+      if (n) tot += n;
+      const mini = n ? '<div class="wk-mini">' + ["S", "A", "B", "C"].filter(function (lk) { return c[lk]; }).map(function (lk) {
+        return '<span class="wk-dot layer-' + lk + '">' + lk + c[lk] + "</span>";
+      }).join("") + "</div>" : "";
+      return '<td class="wk-cell' + (k === w.todayKey ? " today" : "") + (n ? "" : " zero") + '"><b>' + (n || 0) + "</b>" + mini + "</td>";
+    }).join("");
+    return '<tr><td class="owner">' + esc(o) + '<span class="wk-team">' + esc(TEAM_OF[o] || (o === "沈鑫满" ? "集训营负责人" : "—")) + "</span></td>" + tds + '<td class="num wk-tot"><b>' + tot + "</b></td></tr>";
+  }).join("");
+  const totTds = w.keys.map(function (k) { return '<td class="' + (k === w.todayKey ? "today" : "") + '"><b>' + w.daily[k].n + "</b></td>"; }).join("");
+  const totalRow = '<tr class="wk-total"><td class="owner">' + (S.role === "teacher" ? "我的合计" : "全团队合计") + "</td>" + totTds + '<td class="num wk-tot"><b>' + grand + "</b></td></tr>";
+  const range = wkMD(w.days[0]) + " ~ " + wkMD(w.days[6]);
+  return '<div class="wk-card">' +
+    '<div class="wk-head"><h3>周维护日报 · 各学管每日分层维护量</h3>' +
+    '<div class="wk-nav">' +
+    '<button data-week="-1" title="查看上一周">‹ 上一周</button>' +
+    '<span class="wk-range">' + range + (off === 0 ? " · 本周" : off === -1 ? " · 上一周" : "") + "</span>" +
+    '<button data-week="1"' + (off >= 0 ? " disabled" : "") + ' title="查看下一周">下一周 ›</button>' +
+    '<button data-week="0"' + (off === 0 ? ' class="on"' : "") + ">回到本周</button>" +
+    "</div></div>" +
+    '<div class="wk-sub">按「转介绍分层」保存记录逐日统计：柱高与单元格数字 = 当天该学管维护分层的学员数，下方小标签为维护后的分层构成（S / A / B / C）。</div>' +
+    '<div class="wk-trend">' + trend + "</div>" +
+    '<div class="wk-table-wrap"><table class="wk-tbl"><thead>' + head + "</thead><tbody>" + body + totalRow + "</tbody></table></div>" +
+    '<div class="wk-note">统计口径：同一学员同一天多次保存只计 1 次（取当天最后一次分层）；本周内不同日期分别计入，故「合计」为维护人次而非去重人数。历史学员尚无分层维护日志的，按最近一次保存时间归入当天估算。<b>今日</b>列以浅红底高亮。</div>' +
+    "</div>";
+}
 function renderReferral() {
   const list = applyFilters(visibleStudents()).filter(function (r) { return !isRefunded(r); }).slice().sort(function (a, b) { return computeLayer(b.referral).score - computeLayer(a.referral).score; });
   const cnt = { S: 0, A: 0, B: 0, C: 0 };
@@ -2392,12 +2543,17 @@ function renderReferral() {
   document.getElementById("main").innerHTML =
     '<div class="pagehead"><h2>模块三 · 转续看板 & 风险学员管控</h2><div class="pagenav"><button id="btnExport3">导出 Excel</button></div></div>' +
     filterBarHTML() +
+    weekReportHTML() +
     '<div class="layer-legend">' +
+    '<div class="legend-head"><div class="legend-items">' +
     '<div class="legend-item ' + LAYER_RULE.S.cls + '"><b>' + cnt.S + "</b> " + LAYER_RULE.S.label + "</div>" +
     '<div class="legend-item ' + LAYER_RULE.A.cls + '"><b>' + cnt.A + "</b> " + LAYER_RULE.A.label + "</div>" +
     '<div class="legend-item ' + LAYER_RULE.B.cls + '"><b>' + cnt.B + "</b> " + LAYER_RULE.B.label + "</div>" +
     '<div class="legend-item ' + LAYER_RULE.C.cls + '"><b>' + cnt.C + "</b> " + LAYER_RULE.C.label + "</div>" +
-    '<div class="legend-note">分层标准（系统自动判定，2026-12-01 重构）：<b>学员身份 / 推荐工单数量 / 互动性 / 身边同学考研人数 四项满分各 5 分，总分 20 分</b>。总分 = 身份分（校级5 / 班级干部4 / 校园代理3 / 社团干部2 / 无1） + 推荐工单分（推荐 0 人 → 0 分 / 1-2 人 → 3 分 / 3 人及以上 → 5 分） + 互动分（互动配合度高5 / 互动度一般3 / 互动度性低0） + 身边考研人数分（≥5人5 / 3-4人3 / 1-2人1 / 0人0）<br>S级≥16分 · A级11-15分 · B级6-10分 · C级≤5分。标签更新后分层自动刷新，无需手工归类。<br><b>推荐工单数量</b>下拉仍按实际 0-10 记录，系统仅按上述三档折算计分（满分 5 分）。<br><b>身边同学考研人数</b>按 ≥5人 / 3-4人 / 1-2人 / 0人 四档下拉录入，档位与计分标准一一对应（5 / 3 / 1 / 0 分）；历史填写的具体人数会自动归入对应档位。<br><b>录入与计分（2026-12-04 更新）：</b><b>学员身份</b>中「无干部身份」为<b>单选独占</b>（选中后不能勾选其它身份，勾选任一干部身份时自动取消它），其余 4 项<b>可多选</b>；<b>互动性改为单选下拉</b>。身份分按所选标签中的<b>最高分</b>计（多选好标签不会反而降分），互动分按所选档位计；异动管控标签不计入分层，由单独弹窗维护并在下方风险清单与「模块五 · 异动学员看板」管控。<br><b>重点规则：</b>学员身份含「校园代理」且推荐工单为 0（或未填）时，该学员<b>不进入 S 级·重点层与 A 级·潜力层</b>（最高记为 B 级·培养层）。<br>互动性（2026-12-04 改为单选下拉）：互动配合度高（学习主动性高）/ 互动度一般（常规配合）/ 互动度性低（配合度低）三档单选；历史记录中的旧互动标签（作业提交度高 / 出勤率高 / 出勤率预警 / 作业打卡预警 / 失联）按原分值兼容计算，编辑时以「历史值」选项保留；历史多选记录打开弹窗时自动取评分最高的一项，保存后归为单选且分层评分不下降。<br><b>操作列已拆分为「转介绍分层」与「异动管控」两个按钮，分别弹窗维护。</b>异动管控中「正常无异动」「已退费」为<b>状态单选</b>（选中任一个后不能勾选其它异动类型），出勤风险 / 作业打卡风险 / 失联 / 学习配合度低 / 退费异动 五项<b>可多选</b>但与两个状态互斥；勾选「已退费」需二次核实确认，确认后该学员自动转入「模块四 · 退费学员档案」并打开退费信息登记。</div></div>' +
+    "</div>" +
+    '<button type="button" class="legend-toggle' + (S.legendOpen ? " open" : "") + '" id="legendToggle"><span class="caret">▸</span>' + (S.legendOpen ? "收起分层标准与计分规则" : "展开分层标准与计分规则") + "</button>" +
+    "</div>" +
+    '<div class="legend-note" id="legendNote" style="display:' + (S.legendOpen ? "block" : "none") + '">分层标准（系统自动判定，2026-12-01 重构）：<b>学员身份 / 推荐工单数量 / 互动性 / 身边同学考研人数 四项满分各 5 分，总分 20 分</b>。总分 = 身份分（校级5 / 班级干部4 / 校园代理3 / 社团干部2 / 无1） + 推荐工单分（推荐 0 人 → 0 分 / 1-2 人 → 3 分 / 3 人及以上 → 5 分） + 互动分（互动配合度高5 / 互动度一般3 / 互动度性低0） + 身边考研人数分（≥5人5 / 3-4人3 / 1-2人1 / 0人0）<br>S级≥16分 · A级11-15分 · B级6-10分 · C级≤5分。标签更新后分层自动刷新，无需手工归类。<br><b>推荐工单数量</b>下拉仍按实际 0-10 记录，系统仅按上述三档折算计分（满分 5 分）。<br><b>身边同学考研人数</b>按 ≥5人 / 3-4人 / 1-2人 / 0人 四档下拉录入，档位与计分标准一一对应（5 / 3 / 1 / 0 分）；历史填写的具体人数会自动归入对应档位。<br><b>录入与计分（2026-12-04 更新）：</b><b>学员身份</b>中「无干部身份」为<b>单选独占</b>（选中后不能勾选其它身份，勾选任一干部身份时自动取消它），其余 4 项<b>可多选</b>；<b>互动性改为单选下拉</b>。身份分按所选标签中的<b>最高分</b>计（多选好标签不会反而降分），互动分按所选档位计；异动管控标签不计入分层，由单独弹窗维护并在下方风险清单与「模块五 · 异动学员看板」管控。<br><b>重点规则：</b>学员身份含「校园代理」且推荐工单为 0（或未填）时，该学员<b>不进入 S 级·重点层与 A 级·潜力层</b>（最高记为 B 级·培养层）。<br>互动性（2026-12-04 改为单选下拉）：互动配合度高（学习主动性高）/ 互动度一般（常规配合）/ 互动度性低（配合度低）三档单选；历史记录中的旧互动标签（作业提交度高 / 出勤率高 / 出勤率预警 / 作业打卡预警 / 失联）按原分值兼容计算，编辑时以「历史值」选项保留；历史多选记录打开弹窗时自动取评分最高的一项，保存后归为单选且分层评分不下降。<br><b>操作列已拆分为「转介绍分层」与「异动管控」两个按钮，分别弹窗维护。</b>异动管控中「正常无异动」「已退费」为<b>状态单选</b>（选中任一个后不能勾选其它异动类型），出勤风险 / 作业打卡风险 / 失联 / 学习配合度低 / 退费异动 五项<b>可多选</b>但与两个状态互斥；勾选「已退费」需二次核实确认，确认后该学员自动转入「模块四 · 退费学员档案」并打开退费信息登记。</div></div>' +
     '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>学生姓名</th><th>学员编号</th>' +
     (S.role !== "teacher" ? "<th>负责学管</th>" : "") +
     "<th>学员身份</th><th>推荐工单数</th><th>互动性</th><th>身边同学考研人数</th><th>异动管控</th><th>转介绍分层</th><th class=\"sticky-right\">操作</th></tr></thead><tbody>" +
@@ -2412,6 +2568,19 @@ function renderReferral() {
   document.getElementById("btnExport3").onclick = function () { exportReferral(list); };
   document.querySelectorAll("[data-layer]").forEach(function (b) { b.onclick = function () { openLayerModal(S.students.find(function (x) { return x.id === b.dataset.layer; })); }; });
   document.querySelectorAll("[data-mvedit]").forEach(function (b) { b.onclick = function () { openMovementModal(S.students.find(function (x) { return x.id === b.dataset.mvedit; })); }; });
+  /* 周维护日报：前后周切换（不允许看未来周） */
+  document.querySelectorAll("[data-week]").forEach(function (b) {
+    b.onclick = function () {
+      if (b.disabled) return;
+      const d = parseInt(b.dataset.week, 10);
+      if (d === 0) S.weekOffset = 0;
+      else { const nx = (S.weekOffset || 0) + d; if (nx > 0) return; S.weekOffset = nx; }
+      renderReferral();
+    };
+  });
+  /* 分层标准与计分规则：默认折叠，点击展开 / 收起，状态在本次会话内保留 */
+  const lt = document.getElementById("legendToggle");
+  if (lt) lt.onclick = function () { S.legendOpen = !S.legendOpen; renderReferral(); };
 }
 
 /* ---------- 通用多选下拉：触发条 + 复选框浮层（2026-12-01） ---------- */
@@ -2571,9 +2740,13 @@ function openLayerModal(rec) {
     setTags(rec.referral, "interaction", [interaction]);
     rec.referral.tickets = tickets;
     rec.referral.peers = peers;
+    /* 分层维护流水（2026-12-09）：记录每次「转介绍分层」保存的时间与分层结果，
+       供模块三「周维护日报」按天还原各学管维护量；仅保留最近 180 条，避免记录膨胀 */
+    const L = computeLayer(rec.referral);
+    rec.layerLog = (Array.isArray(rec.layerLog) ? rec.layerLog.slice(-179) : []);
+    rec.layerLog.push({ t: Date.now(), k: L.key, s: L.score });
     closeModal();
     await upsertRec(rec);
-    const L = computeLayer(rec.referral);
     toast("已保存，学员分层自动更新为：" + L.label, "ok");
   };
 }
