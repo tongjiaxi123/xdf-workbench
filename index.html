@@ -125,6 +125,19 @@ button.mini:hover{opacity:.88}
 .filterbar select,.filterbar input{padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:#fff}
 .filterbar input{width:240px}
 
+/* ---------- 模块三：表头多维筛选（2026-12-14，独立于模块一） ---------- */
+.rf-info{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:12px}
+.rf-info .bf-tally{font-size:12.5px;color:var(--muted);white-space:nowrap}
+.rf-info .bf-tally b{color:var(--brand);font-size:14px}
+.rf-info .bf-chips{display:inline-flex;width:auto;margin-top:0;flex-wrap:wrap}
+.rf-info .bf-tip{width:auto;margin-top:0}
+.rf-info button.bf-clear{padding:7px 11px}
+table.rf-tbl thead th{white-space:nowrap}
+table.rf-tbl th.rf-name-th{min-width:118px}
+input.rf-kw{display:block;width:112px;margin-top:5px;padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:#fbfcfe;font-size:12px;font-weight:400;box-sizing:border-box}
+input.rf-kw:focus{outline:none;border-color:var(--brand);background:#fff;box-shadow:0 0 0 2px var(--brand-soft)}
+input.rf-kw::placeholder{color:#b6c0ce;font-weight:400}
+
 /* ---------- 模块一：表头多维筛选 ---------- */
 .bf-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:12px}
 .bf-bar .bf-kw{width:232px;padding:8px 11px;border:1px solid var(--line);border-radius:8px;background:#fbfcfe;font-size:13px}
@@ -921,7 +934,7 @@ const Store = {
 };
 
 /* ---------- 应用状态 ---------- */
-const S = { role: null, me: null, team: null, students: [], tab: "overview", testKw: "", openCards: new Set(), batchOpen: false, filters: { team: "", teacher: "", kw: "" }, basicKw: "", basicCols: {}, mvTag: "", legendOpen: false, weekOffset: 0 };
+const S = { role: null, me: null, team: null, students: [], tab: "overview", testKw: "", openCards: new Set(), batchOpen: false, filters: { team: "", teacher: "", kw: "" }, basicKw: "", basicCols: {}, mvTag: "", legendOpen: false, weekOffset: 0, rfKw: "", rfCols: {} };
 
 /* 权限可见性 */
 function visibleStudents() {
@@ -2394,7 +2407,148 @@ function openTestEntryModal(testKey, rec) {
   };
 }
 
-/* ---------- 模块三：转续看板 ---------- */
+/* ---------- 模块三：表头多维筛选（2026-12-14，独立于模块一 basicCols） ----------
+   状态放 S.rfKw（姓名输入）/ S.rfCols（列多选），与模块一互不干扰。
+   姓名输入只做局部刷新（见 refreshReferralBody），避免中文输入法组合被打断。 */
+const RF_EMPTY = "（未填）";
+/* 顺序须与 renderReferral 表头 / referralRowHTML 的 <td> 一致；带 key 的列可漏斗筛选 */
+const RF_FILTER_DEFS = [
+  { label: "学生姓名" },                                   /* 姓名：文本框输入，见 rfKw */
+  { label: "学员编号", key: "sid", get: function (r) { return r.basic.sid || RF_EMPTY; } },
+  { label: "负责学管", key: "owner", get: function (r) { return r.owner || RF_EMPTY; }, roleOnly: true },
+  { label: "学员身份", key: "identity", multi: true, domain: ["校级干部", "班级干部", "校园代理", "社团干部", "无干部身份"], get: function (r) { const a = identitiesOf(r.referral); return a.length ? a : [RF_EMPTY]; } },
+  { label: "推荐工单数", key: "tickets", get: function (r) { const v = (r.referral || {}).tickets; return (v === "" || v == null) ? RF_EMPTY : String(v); } },
+  { label: "互动性", key: "interaction", multi: true, domain: ["互动配合度高（学习主动性高）", "互动度一般（常规配合）", "互动度性低（配合度低）", "作业提交度高", "出勤率高", "出勤率预警", "作业打卡预警", "失联"], get: function (r) { const a = interactionsOf(r.referral); return a.length ? a : [RF_EMPTY]; } },
+  { label: "身边同学考研人数", key: "peers", domain: PEER_BUCKETS.map(function (b) { return b.label; }), get: function (r) { return peerLabel((r.referral || {}).peers) || RF_EMPTY; } },
+  { label: "异动管控", key: "movement", multi: true, domain: ["正常无异动", "已退费", "失联", "退费异动", "学习配合度低", "出勤风险", "作业打卡风险"], get: function (r) { return movementsOf(r.referral); } },
+  { label: "转介绍分层", key: "layer", domain: ["S", "A", "B", "C"], get: function (r) { return computeLayer(r.referral).key; } },
+  { label: "操作" }
+];
+function rfDef(key) { return RF_FILTER_DEFS.find(function (d) { return d.key === key; }); }
+function rfVisibleDefs() { return RF_FILTER_DEFS.filter(function (d) { return !(d.roleOnly && S.role === "teacher"); }); }
+function rfVal(def, r) {
+  if (!def || !def.get) return [RF_EMPTY];
+  let v; try { v = def.get(r); } catch (e) { v = ""; }
+  const arr = Array.isArray(v) ? v : [v];
+  return arr.map(function (x) { return String(x == null ? "" : x).trim() || RF_EMPTY; });
+}
+/* 筛选的数据基准：角色可见 + 在读 + 团队/学管下拉（用 ignoreKw 跳过通用关键词，姓名走独立输入） */
+function rfBase() { return applyFilters(visibleStudents(), true).filter(function (r) { return !isRefunded(r); }); }
+function rfValues(key, base) {
+  const def = rfDef(key), counts = {};
+  (base || []).forEach(function (r) { rfVal(def, r).forEach(function (v) { counts[v] = (counts[v] || 0) + 1; }); });
+  if (def && def.domain) def.domain.forEach(function (v) { if (counts[v] === undefined) counts[v] = 0; });
+  return Object.keys(counts).sort(function (a, b) {
+    if (a === RF_EMPTY) return 1; if (b === RF_EMPTY) return -1;
+    return counts[b] - counts[a] || a.localeCompare(b);
+  }).map(function (v) { return { v: v, n: counts[v] }; });
+}
+function applyRfColFilters(list) {
+  const cols = S.rfCols || {};
+  const active = Object.keys(cols).filter(function (k) { return (cols[k] || []).length; });
+  if (!active.length) return list;
+  return list.filter(function (r) {
+    for (let i = 0; i < active.length; i++) {
+      const vals = rfVal(rfDef(active[i]), r);
+      let hit = false;
+      for (let j = 0; j < vals.length; j++) if (cols[active[i]].indexOf(vals[j]) >= 0) { hit = true; break; }
+      if (!hit) return false;
+    }
+    return true;
+  });
+}
+function rfHasFilter() {
+  const cols = Object.keys(S.rfCols || {}).filter(function (k) { return (S.rfCols[k] || []).length; });
+  return cols.length > 0 || !!(S.rfKw || "").trim();
+}
+/* 生成除「学生姓名」外的表头列（姓名列由 renderReferral 单独渲染成输入框）
+   skipName=true 时不输出第一列姓名；返回值不含 <tr> 包裹，便于拼接 */
+function rfHeadHTML() {
+  return rfVisibleDefs().map(function (d) {
+    if (!d.key) return "";                       /* 姓名列：由调用方渲染输入框 */
+    if (d.key === "owner" && S.role === "teacher") return "";
+    const sel = (S.rfCols[d.key] || []), on = sel.length > 0;
+    return '<th><span class="th-lab">' + esc(d.label) + '</span>' +
+      '<button type="button" class="th-funnel' + (on ? " on" : "") + '" data-rfkey="' + esc(d.key) +
+      '" title="按「' + esc(d.label) + '」筛选（可多选）">▾' + (on ? '<i>' + sel.length + "</i>" : "") + "</button></th>";
+  }).join("") + '<th class="sticky-right">操作</th>';
+}
+function rfFilteredList(base) {
+  let list = applyRfColFilters(base || rfBase());
+  const kw = String(S.rfKw || "").trim().toLowerCase();
+  if (kw) list = list.filter(function (r) { return String(r.basic.name || "").toLowerCase().indexOf(kw) >= 0; });
+  return list;
+}
+/* 表头上方的紧凑提示条：显示命中数 + 已生效条件 chip + 一键清除 */
+function rfInfoHTML(shown, total) {
+  const chips = [];
+  Object.keys(S.rfCols || {}).forEach(function (k) {
+    const sel = S.rfCols[k] || []; if (!sel.length) return;
+    const d = rfDef(k), label = d ? d.label : k;
+    const txt = sel.length > 2 ? sel.slice(0, 2).join("、") + " 等 " + sel.length + " 项" : sel.join("、");
+    chips.push('<span class="bf-chip">' + esc(label) + "：" + esc(txt) +
+      '<button type="button" class="bf-chip-x" data-rfx="' + esc(k) + '" title="移除该筛选">×</button></span>');
+  });
+  if ((S.rfKw || "").trim()) chips.push('<span class="bf-chip">姓名：' + esc(S.rfKw.trim()) +
+    '<button type="button" class="bf-chip-x" data-rfx="__kw">×</button></span>');
+  return '<div class="rf-info"><span class="bf-tally">筛选结果 <b>' + shown + "</b> / " + total + " 名</span>" +
+    (chips.length ? '<span class="bf-chips">' + chips.join("") + "</span>" : "") +
+    (rfHasFilter() ? '<button type="button" class="bf-clear" id="rfClear">✕ 清除筛选</button>' : "") +
+    '<span class="bf-tip">表头列名旁的 <b>▾</b> 可按该列筛选（可多选、多列叠加）；「学生姓名」列可直接输入姓名查找。导出 Excel 仅含当前筛选结果。</span></div>';
+}
+/* 模块三表头漏斗浮层（独立 id，逻辑对齐模块一 openBfPop） */
+function closeRfPop() {
+  const p = document.getElementById("rfPop"); if (p) p.remove();
+  document.removeEventListener("click", rfOutside);
+  document.removeEventListener("keydown", rfEsc);
+  window.removeEventListener("scroll", rfScrollClose, true);
+}
+function rfOutside(e) { const p = document.getElementById("rfPop"); if (p && !p.contains(e.target)) closeRfPop(); }
+function rfEsc(e) { if (e.key === "Escape") closeRfPop(); }
+function rfScrollClose(e) { const p = document.getElementById("rfPop"); if (p && !p.contains(e.target)) closeRfPop(); }
+function openRfPop(key, anchor) {
+  closeRfPop();
+  const def = rfDef(key); if (!def) return;
+  const vals = rfValues(key, rfBase());
+  const sel = S.rfCols[key] || [];
+  /* 未筛选时默认不勾选任何值：勾一个即筛一个，符合直觉（区别于模块一的全选默认态） */
+  const isOn = function (v) { return sel.indexOf(v) >= 0; };
+  const pop = document.createElement("div");
+  pop.id = "rfPop"; pop.className = "bf-pop";
+  const items = vals.map(function (o) {
+    return '<label class="bf-item"><input type="checkbox" value="' + esc(o.v) + '"' + (isOn(o.v) ? " checked" : "") +
+      '><span title="' + esc(o.v) + '">' + esc(o.v) + "</span><em>" + o.n + "</em></label>";
+  }).join("");
+  pop.innerHTML = '<h5>按「<span>' + esc(def.label) + '</span>」筛选<button type="button" class="bf-x" title="关闭">×</button></h5>' +
+    '<input class="bf-find" id="rfFind" placeholder="搜索可选值…">' +
+    '<div class="bf-quick"><a id="rfAll">全选</a><a id="rfNone">清空</a></div>' +
+    '<div class="bf-list" id="rfList">' + (items || '<div class="bf-none">暂无可选值</div>') + "</div>" +
+    '<div class="bf-foot"><button type="button" id="rfReset">清除该列</button><button type="button" class="ok" id="rfApply">确定</button></div>';
+  document.body.appendChild(pop);
+  const r = anchor.getBoundingClientRect(), w = 262;
+  let left = r.left, top = r.bottom + 6;
+  if (left + w > window.innerWidth - 12) left = Math.max(12, window.innerWidth - w - 12);
+  if (top + 360 > window.innerHeight - 12) top = Math.max(12, r.top - 360);
+  pop.style.left = left + "px"; pop.style.top = top + "px";
+  const boxes = function () { return [].slice.call(pop.querySelectorAll(".bf-item input")); };
+  pop.querySelector(".bf-x").onclick = closeRfPop;
+  const find = pop.querySelector("#rfFind");
+  find.oninput = function () { const q = find.value.trim().toLowerCase(); pop.querySelectorAll(".bf-item").forEach(function (it) { it.style.display = !q || it.textContent.toLowerCase().indexOf(q) >= 0 ? "" : "none"; }); };
+  pop.querySelector("#rfAll").onclick = function () { boxes().forEach(function (x) { x.checked = true; }); };
+  pop.querySelector("#rfNone").onclick = function () { boxes().forEach(function (x) { x.checked = false; }); };
+  pop.querySelector("#rfReset").onclick = function () { delete S.rfCols[key]; closeRfPop(); renderReferral(); toast("已清除「" + def.label + "」筛选", "ok"); };
+  pop.querySelector("#rfApply").onclick = function () {
+    const on = boxes().filter(function (x) { return x.checked; }).map(function (x) { return x.value; });
+    if (!on.length || on.length === vals.length) delete S.rfCols[key]; else S.rfCols[key] = on;
+    closeRfPop(); renderReferral();
+    toast(on.length && on.length !== vals.length ? "「" + def.label + "」已筛选出 " + on.length + " 项" : "已清除「" + def.label + "」筛选", "ok");
+  };
+  if (vals.length > 8) find.focus();
+  document.addEventListener("click", rfOutside);
+  document.addEventListener("keydown", rfEsc);
+  window.addEventListener("scroll", rfScrollClose, true);
+}
+
 /* isRefunded / movementsOf 等见「转续看板标签」工具区（支持多选数组 + 旧单值兼容） */
 /* 风险标签 = 互动性里的风险档（新「配合度低」/ 旧「失联、预警」） + 异动管控里的风险类标签 */
 function riskTagsOf(ref) {
@@ -2537,12 +2691,14 @@ function weekReportHTML() {
     "</div>";
 }
 function renderReferral() {
-  const list = applyFilters(visibleStudents()).filter(function (r) { return !isRefunded(r); }).slice().sort(function (a, b) { return computeLayer(b.referral).score - computeLayer(a.referral).score; });
+  const base = rfBase();
+  const list = rfFilteredList(base).slice().sort(function (a, b) { return computeLayer(b.referral).score - computeLayer(a.referral).score; });
   const cnt = { S: 0, A: 0, B: 0, C: 0 };
   list.forEach(function (r) { cnt[computeLayer(r.referral).key]++; });
   document.getElementById("main").innerHTML =
     '<div class="pagehead"><h2>模块三 · 转续看板 & 风险学员管控</h2><div class="pagenav"><button id="btnExport3">导出 Excel</button></div></div>' +
     filterBarHTML() +
+    '<div id="rfInfoSlot">' + rfInfoHTML(list.length, base.length) + "</div>" +
     weekReportHTML() +
     '<div class="layer-legend">' +
     '<div class="legend-head"><div class="legend-items">' +
@@ -2554,9 +2710,10 @@ function renderReferral() {
     '<button type="button" class="legend-toggle' + (S.legendOpen ? " open" : "") + '" id="legendToggle"><span class="caret">▸</span>' + (S.legendOpen ? "收起分层标准与计分规则" : "展开分层标准与计分规则") + "</button>" +
     "</div>" +
     '<div class="legend-note" id="legendNote" style="display:' + (S.legendOpen ? "block" : "none") + '">分层标准（系统自动判定，2026-12-01 重构）：<b>学员身份 / 推荐工单数量 / 互动性 / 身边同学考研人数 四项满分各 5 分，总分 20 分</b>。总分 = 身份分（校级5 / 班级干部4 / 校园代理3 / 社团干部2 / 无1） + 推荐工单分（推荐 0 人 → 0 分 / 1-2 人 → 3 分 / 3 人及以上 → 5 分） + 互动分（互动配合度高5 / 互动度一般3 / 互动度性低0） + 身边考研人数分（≥5人5 / 3-4人3 / 1-2人1 / 0人0）<br>S级≥16分 · A级11-15分 · B级6-10分 · C级≤5分。标签更新后分层自动刷新，无需手工归类。<br><b>推荐工单数量</b>下拉仍按实际 0-10 记录，系统仅按上述三档折算计分（满分 5 分）。<br><b>身边同学考研人数</b>按 ≥5人 / 3-4人 / 1-2人 / 0人 四档下拉录入，档位与计分标准一一对应（5 / 3 / 1 / 0 分）；历史填写的具体人数会自动归入对应档位。<br><b>录入与计分（2026-12-04 更新）：</b><b>学员身份</b>中「无干部身份」为<b>单选独占</b>（选中后不能勾选其它身份，勾选任一干部身份时自动取消它），其余 4 项<b>可多选</b>；<b>互动性改为单选下拉</b>。身份分按所选标签中的<b>最高分</b>计（多选好标签不会反而降分），互动分按所选档位计；异动管控标签不计入分层，由单独弹窗维护并在下方风险清单与「模块五 · 异动学员看板」管控。<br><b>重点规则：</b>学员身份含「校园代理」且推荐工单为 0（或未填）时，该学员<b>不进入 S 级·重点层与 A 级·潜力层</b>（最高记为 B 级·培养层）。<br>互动性（2026-12-04 改为单选下拉）：互动配合度高（学习主动性高）/ 互动度一般（常规配合）/ 互动度性低（配合度低）三档单选；历史记录中的旧互动标签（作业提交度高 / 出勤率高 / 出勤率预警 / 作业打卡预警 / 失联）按原分值兼容计算，编辑时以「历史值」选项保留；历史多选记录打开弹窗时自动取评分最高的一项，保存后归为单选且分层评分不下降。<br><b>操作列已拆分为「转介绍分层」与「异动管控」两个按钮，分别弹窗维护。</b>异动管控中「正常无异动」「已退费」为<b>状态单选</b>（选中任一个后不能勾选其它异动类型），出勤风险 / 作业打卡风险 / 失联 / 学习配合度低 / 退费异动 五项<b>可多选</b>但与两个状态互斥；勾选「已退费」需二次核实确认，确认后该学员自动转入「模块四 · 退费学员档案」并打开退费信息登记。</div></div>' +
-    '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>学生姓名</th><th>学员编号</th>' +
-    (S.role !== "teacher" ? "<th>负责学管</th>" : "") +
-    "<th>学员身份</th><th>推荐工单数</th><th>互动性</th><th>身边同学考研人数</th><th>异动管控</th><th>转介绍分层</th><th class=\"sticky-right\">操作</th></tr></thead><tbody>" +
+    '<div class="tbl-wrap"><table class="tbl rf-tbl"><thead>' +
+    '<tr><th class="rf-name-th"><span class="th-lab">学生姓名</span><input id="rfKw" class="rf-kw" placeholder="输入姓名筛选" value="' + esc(S.rfKw || "") + '"></th>' +
+    rfHeadHTML() +
+    "</tr></thead><tbody id=\"rfBody\">" +
     (list.map(referralRowHTML).join("") || '<tr><td colspan="' + (S.role !== "teacher" ? 10 : 9) + '" class="empty">暂无数据</td></tr>') +
     "</tbody></table></div>" +
     '<div class="riskbox"><h4>⚠ 风险学员（互动预警 / 异动风险标签）</h4><div id="riskList">' +
@@ -2565,9 +2722,10 @@ function renderReferral() {
       .map(function (x) { return '<span class="tag tag-danger">' + esc(x.r.basic.name) + "（" + esc(x.r.basic.sid) + " · " + esc(x.r.owner) + "：" + esc(x.tags.join("、")) + "）</span>"; }).join(" ") || '<span class="muted">暂无</span>') +
     "</div></div>";
   bindFilterBar();
-  document.getElementById("btnExport3").onclick = function () { exportReferral(list); };
-  document.querySelectorAll("[data-layer]").forEach(function (b) { b.onclick = function () { openLayerModal(S.students.find(function (x) { return x.id === b.dataset.layer; })); }; });
-  document.querySelectorAll("[data-mvedit]").forEach(function (b) { b.onclick = function () { openMovementModal(S.students.find(function (x) { return x.id === b.dataset.mvedit; })); }; });
+  bindReferralTable(list);
+  bindRfFunnels();
+  bindRfClear();
+  bindRfKw();
   /* 周维护日报：前后周切换（不允许看未来周） */
   document.querySelectorAll("[data-week]").forEach(function (b) {
     b.onclick = function () {
@@ -2581,6 +2739,75 @@ function renderReferral() {
   /* 分层标准与计分规则：默认折叠，点击展开 / 收起，状态在本次会话内保留 */
   const lt = document.getElementById("legendToggle");
   if (lt) lt.onclick = function () { S.legendOpen = !S.legendOpen; renderReferral(); };
+}
+
+/* 模块三表格行按钮 + 导出绑定（全量重绘与姓名局部刷新共用） */
+function bindReferralTable(list) {
+  const ex = document.getElementById("btnExport3");
+  if (ex) ex.onclick = function () { exportReferral(list); };
+  document.querySelectorAll("#main [data-layer]").forEach(function (b) { b.onclick = function () { openLayerModal(S.students.find(function (x) { return x.id === b.dataset.layer; })); }; });
+  document.querySelectorAll("#main [data-mvedit]").forEach(function (b) { b.onclick = function () { openMovementModal(S.students.find(function (x) { return x.id === b.dataset.mvedit; })); }; });
+}
+function bindRfFunnels() {
+  document.querySelectorAll("#main .th-funnel[data-rfkey]").forEach(function (btn) {
+    btn.onclick = function (e) { e.stopPropagation(); openRfPop(btn.dataset.rfkey, btn); };
+  });
+}
+function bindRfClear() {
+  const c = document.getElementById("rfClear");
+  if (c) c.onclick = function () { S.rfCols = {}; S.rfKw = ""; renderReferral(); toast("已清除模块三全部筛选", "ok"); };
+  document.querySelectorAll("#main [data-rfx]").forEach(function (x) {
+    x.onclick = function () { const k = x.dataset.rfx; if (k === "__kw") S.rfKw = ""; else delete S.rfCols[k]; renderReferral(); };
+  });
+}
+/* 姓名输入专用：只刷新表格主体，不重建 #main（避免输入法组合被打断、输入框被销毁） */
+function refreshReferralBody() {
+  const base = rfBase();
+  const list = rfFilteredList(base).slice().sort(function (a, b) { return computeLayer(b.referral).score - computeLayer(a.referral).score; });
+  const body = document.getElementById("rfBody");
+  if (body) body.innerHTML = list.map(referralRowHTML).join("") || '<tr><td colspan="' + (S.role !== "teacher" ? 10 : 9) + '" class="empty">暂无数据</td></tr>';
+  const info = document.getElementById("rfInfoSlot");
+  if (info) info.innerHTML = rfInfoHTML(list.length, base.length);
+  if (info) bindRfClear();
+  const cnt = { S: 0, A: 0, B: 0, C: 0 };
+  list.forEach(function (r) { cnt[computeLayer(r.referral).key]++; });
+  const bs = document.querySelectorAll("#main .legend-head .legend-item b");
+  ["S", "A", "B", "C"].forEach(function (k, i) { if (bs[i]) bs[i].textContent = cnt[k]; });
+  const risk = document.getElementById("riskList");
+  if (risk) risk.innerHTML = list.map(function (r) { return { r: r, tags: riskTagsOf(r.referral) }; })
+    .filter(function (x) { return x.tags.length > 0; })
+    .map(function (x) { return '<span class="tag tag-danger">' + esc(x.r.basic.name) + "（" + esc(x.r.basic.sid) + " · " + esc(x.r.owner) + "：" + esc(x.tags.join("、")) + "）</span>"; }).join(" ") || '<span class="muted">暂无</span>';
+  bindReferralTable(list);
+  return list;
+}
+function bindRfKw() {
+  const c = document.getElementById("rfKw");
+  if (!c) return;
+  let composing = false;
+  c.addEventListener("compositionstart", function () { composing = true; clearTimeout(S._rfT); });
+  c.addEventListener("compositionend", function () {
+    composing = false; S.rfKw = c.value;
+    clearTimeout(S._rfT);
+    S._rfT = setTimeout(function () {
+      refreshReferralBody();
+      const el = document.getElementById("rfKw");
+      if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) {} }
+    }, 280);
+  });
+  c.oninput = function (e) {
+    S.rfKw = c.value; clearTimeout(S._rfT);
+    if (composing || (e && (e.isComposing || e.keyCode === 229))) return; /* 组合中不重绘 */
+    S._rfT = setTimeout(function () {
+      refreshReferralBody();
+      const el = document.getElementById("rfKw");
+      if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) {} }
+    }, 280);
+  };
+  c.onkeydown = function (e) {
+    if (e.key === "Enter" && !composing && !e.isComposing && e.keyCode !== 229) {
+      e.preventDefault(); clearTimeout(S._rfT); S.rfKw = c.value; refreshReferralBody();
+    }
+  };
 }
 
 /* ---------- 通用多选下拉：触发条 + 复选框浮层（2026-12-01） ---------- */
