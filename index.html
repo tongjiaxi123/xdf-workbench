@@ -2004,6 +2004,7 @@ const VIP_FILTER_DEFS = [
 VIP_MONTHS.forEach(function (m) {
   VIP_FILTER_DEFS.push({ label: "2027年" + m, key: "month:" + m, get: function (r) { const v = proVipOf(r).months[m]; return v === "" || v == null ? "（未填）" : String(v); } });
 });
+VIP_FILTER_DEFS.push({ label: "专业课备注" });
 function vipFilterVal(key, r) {
   const d = VIP_FILTER_DEFS.find(function (x) { return x.key === key; });
   if (!d) return "（未填）";
@@ -2030,6 +2031,7 @@ function vipHeadHTML() {
   return "<tr>" + VIP_FILTER_DEFS.map(function (d) {
     if (d.pin === 1) return "";
     const cls = d.pin ? ' class="pin' + d.pin + '"' : "";
+    if (!d.key) return "<th" + cls + ">" + esc(d.label) + "</th>";
     if (d.key === "sid") return '<th class="pin2"><span class="th-lab">' + esc(d.label) + '</span><button type="button" class="th-funnel' + ((S.vipCols.sid || []).length ? " on" : "") + '" data-vkey="sid">▾</button></th>';
     const sel = S.vipCols[d.key] || [];
     return '<th' + cls + '><span class="th-lab">' + esc(d.label) + '</span><button type="button" class="th-funnel' + (sel.length ? " on" : "") + '" data-vkey="' + esc(d.key) + '">▾' + (sel.length ? "<i>" + sel.length + "</i>" : "") + "</button></th>";
@@ -2126,8 +2128,8 @@ function renderProVip() {
       return '<tr><td class="pin1 nowrap" title="' + esc(b.name) + '">' + esc(b.name) + '</td><td class="pin2 nowrap" title="' + esc(b.sid) + '">' + esc(b.sid) + '</td><td>' + esc(b.season) + '</td><td>' + esc(b.undergradCollege || b.undergrad) + '</td><td>' + esc(b.major) + '</td><td>' + esc(b.targetSchool) + '</td><td>' + esc(b.targetMajor) + '</td><td>' + esc((b.targetScores || {}).pro || "—") + '</td><td class="nowrap">' + esc(b.enrollDate) + '</td>' +
         '<td>' + inp("hours", v.hours) + '</td><td>' + sel("fixed", v.fixed) + '</td><td>' + inp("fixedDate", v.fixedDate, "date") + '</td><td><span class="tag ' + w.cls + '">' + w.text + '</span></td><td>' + sel("matched", v.matched) + '</td><td>' + sel("hired", v.hired) + '</td><td>' + txt("proTeacher", v.proTeacher) + '</td><td>' + sel("started", v.started) + '</td><td>' + inp("history", v.history) + '</td>' +
         VIP_MONTHS.map(function (m) { return '<td>' + inp("month:" + m, v.months[m]) + '</td>'; }).join("") +
-        '<td class="num"><b>' + vipTotalUsed(r) + '</b></td><td class="nowrap"><span class="tag ' + (vipRate(r) >= 100 ? "tag-ok" : "tag-warn") + '">' + vipRate(r).toFixed(1) + '%</span></td></tr>';
-    }).join("") || '<tr><td colspan="32" class="empty">暂无专业课VIP课时学员，请先在基础信息选择相应专业课项目</td></tr>') +
+        '<td class="num"><b>' + vipTotalUsed(r) + '</b></td><td class="nowrap"><span class="tag ' + (vipRate(r) >= 100 ? "tag-ok" : "tag-warn") + '">' + vipRate(r).toFixed(1) + '%</span></td><td class="note-td" data-note-cell="' + esc(r.id) + '">' + noteCellHTML(r) + '</td></tr>';
+    }).join("") || '<tr><td colspan="33" class="empty">暂无专业课VIP课时学员，请先在基础信息选择相应专业课项目</td></tr>') +
     '</tbody></table></div>';
   document.querySelectorAll("[data-vip]").forEach(function (el) {
     el.onchange = function () {
@@ -2136,6 +2138,7 @@ function renderProVip() {
     };
   });
   bindVipFilters();
+  bindNoteOpen();
   syncPinWidth();
   if (S._vipFocus) {
     S._vipFocus = false;
