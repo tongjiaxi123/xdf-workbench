@@ -243,6 +243,9 @@ td.actions{white-space:nowrap}
 .vip-tbl th,.vip-tbl td{white-space:nowrap}
 .vip-input{width:86px;min-height:30px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:#fff;font-size:12px;color:var(--text)}
 .vip-input[type="date"]{width:138px}.vip-input:disabled{background:#f5f6f8;color:var(--muted)}
+.vip-tbl th.pin1{min-width:160px;max-width:210px;overflow:visible}
+.vip-tbl th.pin2{min-width:150px;max-width:190px;overflow:visible}
+.vip-tbl th .th-lab,.vip-tbl th .th-funnel{vertical-align:middle}
 
 /* 模块五 · 异动学员看板：可点击标签统计卡 */
 .mv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:12px;margin-bottom:16px}
@@ -944,7 +947,7 @@ const Store = {
 };
 
 /* ---------- 应用状态 ---------- */
-const S = { role: null, me: null, team: null, students: [], tab: "overview", testKw: "", openCards: new Set(), batchOpen: false, filters: { team: "", teacher: "", kw: "" }, basicKw: "", basicCols: {}, mvTag: "", legendOpen: false, weekOffset: 0, rfKw: "", rfCols: {} };
+const S = { role: null, me: null, team: null, students: [], tab: "overview", testKw: "", openCards: new Set(), batchOpen: false, filters: { team: "", teacher: "", kw: "" }, basicKw: "", basicCols: {}, mvTag: "", legendOpen: false, weekOffset: 0, rfKw: "", rfCols: {}, vipKw: "", vipCols: {} };
 
 /* 权限可见性 */
 function visibleStudents() {
@@ -1974,6 +1977,107 @@ function vipWarn(r) {
   return d >= 30 ? { text: "预警（" + d + "天）", cls: "tag-danger" } : { text: "正常（" + d + "天）", cls: "tag-ok" };
 }
 function vipScope() { return visibleStudents().filter(isProVip); }
+const VIP_FILTER_DEFS = [
+  { label: "学生姓名", pin: 1 },
+  { label: "学员编号", pin: 2, key: "sid", get: function (r) { return r.basic.sid || "（未填）"; } },
+  { label: "考季", key: "season", get: function (r) { return r.basic.season || "（未填）"; } },
+  { label: "本科院校", key: "college", get: function (r) { return r.basic.undergradCollege || r.basic.undergrad || "（未填）"; } },
+  { label: "本科专业", key: "major", get: function (r) { return r.basic.major || "（未填）"; } },
+  { label: "目标院校", key: "targetSchool", get: function (r) { return r.basic.targetSchool || "（未填）"; } },
+  { label: "目标专业", key: "targetMajor", get: function (r) { return r.basic.targetMajor || "（未填）"; } },
+  { label: "目标分数", key: "targetScore", get: function (r) { return String((r.basic.targetScores || {}).pro || "（未填）"); } },
+  { label: "报名时间", key: "enrollDate", get: function (r) { return r.basic.enrollDate || "（未填）"; } },
+  { label: "专业课VIP小时数", key: "hours", get: function (r) { return String(proVipOf(r).hours || "（未填）"); } },
+  { label: "是否定校", key: "fixed", domain: ["是", "否"], get: function (r) { return proVipOf(r).fixed || "（未填）"; } },
+  { label: "定校时间", key: "fixedDate", get: function (r) { return proVipOf(r).fixedDate || "（未填）"; } },
+  { label: "定向预警", key: "warn", get: function (r) { return vipWarn(r).text; } },
+  { label: "是否匹配", key: "matched", domain: ["是", "否"], get: function (r) { return proVipOf(r).matched || "（未填）"; } },
+  { label: "是否开课", key: "started", domain: ["是", "否"], get: function (r) { return proVipOf(r).started || "（未填）"; } },
+  { label: "历史课消", key: "history", get: function (r) { return proVipOf(r).history === "" || proVipOf(r).history == null ? "（未填）" : String(proVipOf(r).history); } },
+  { label: "总课消", key: "used", get: function (r) { return String(vipTotalUsed(r)); } },
+  { label: "课消率", key: "rate", get: function (r) { return vipRate(r).toFixed(1) + "%"; } }
+];
+VIP_MONTHS.forEach(function (m) {
+  VIP_FILTER_DEFS.push({ label: "2027年" + m, key: "month:" + m, get: function (r) { const v = proVipOf(r).months[m]; return v === "" || v == null ? "（未填）" : String(v); } });
+});
+function vipFilterVal(key, r) {
+  const d = VIP_FILTER_DEFS.find(function (x) { return x.key === key; });
+  if (!d) return "（未填）";
+  return String(d.get(r) == null ? "" : d.get(r)).trim() || "（未填）";
+}
+function vipBase() { return vipScope(); }
+function vipValues(key, base) {
+  const def = VIP_FILTER_DEFS.find(function (x) { return x.key === key; }), counts = {};
+  (base || vipBase()).forEach(function (r) { const v = vipFilterVal(key, r); counts[v] = (counts[v] || 0) + 1; });
+  if (def && def.domain) def.domain.forEach(function (v) { if (counts[v] === undefined) counts[v] = 0; });
+  return Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a] || a.localeCompare(b); }).map(function (v) { return { v: v, n: counts[v] }; });
+}
+function vipFiltered(base) {
+  const kw = String(S.vipKw || "").trim();
+  return (base || vipBase()).filter(function (r) {
+    if (kw && String(r.basic.name || "").toLowerCase().indexOf(kw.toLowerCase()) < 0) return false;
+    return Object.keys(S.vipCols || {}).every(function (k) {
+      const vals = S.vipCols[k] || [];
+      return !vals.length || vals.indexOf(vipFilterVal(k, r)) >= 0;
+    });
+  });
+}
+function vipHeadHTML() {
+  return "<tr>" + VIP_FILTER_DEFS.map(function (d) {
+    if (d.pin === 1) return "";
+    const cls = d.pin ? ' class="pin' + d.pin + '"' : "";
+    if (d.key === "sid") return '<th class="pin2"><span class="th-lab">' + esc(d.label) + '</span><button type="button" class="th-funnel' + ((S.vipCols.sid || []).length ? " on" : "") + '" data-vkey="sid">▾</button></th>';
+    const sel = S.vipCols[d.key] || [];
+    return '<th' + cls + '><span class="th-lab">' + esc(d.label) + '</span><button type="button" class="th-funnel' + (sel.length ? " on" : "") + '" data-vkey="' + esc(d.key) + '">▾' + (sel.length ? "<i>" + sel.length + "</i>" : "") + "</button></th>";
+  }).join("") + "</tr>";
+}
+function vipInfoHTML(base, shown) {
+  const chips = Object.keys(S.vipCols || {}).filter(function (k) { return S.vipCols[k].length; }).map(function (k) {
+    const d = VIP_FILTER_DEFS.find(function (x) { return x.key === k; });
+    return '<span class="bf-chip">' + esc(d ? d.label : k) + "：" + esc(S.vipCols[k].join("、")) + '<button type="button" class="bf-chip-x" data-vchip="' + esc(k) + '">×</button></span>';
+  }).join("");
+  return '<div class="rf-info"><span class="bf-tally">显示 <b>' + shown + "</b> / " + base.length + ' 名</span>' + (chips ? '<div class="bf-chips">' + chips + "</div>" : "") + '<button type="button" class="bf-clear" id="vipClear">✕ 清除全部筛选</button><span class="bf-tip">姓名直接输入筛选；点击表头 ▾ 多选筛选，多个维度叠加。</span></div>';
+}
+function openVipPop(key, anchor) {
+  closeBfPop();
+  const def = VIP_FILTER_DEFS.find(function (x) { return x.key === key; });
+  if (!def) return;
+  const vals = vipValues(key), sel = S.vipCols[key] || [];
+  const pop = document.createElement("div"); pop.id = "bfPop"; pop.className = "bf-pop";
+  pop.innerHTML = '<h5>按「' + esc(def.label) + '」筛选<button type="button" class="bf-x">×</button></h5><input class="bf-find" placeholder="搜索可选值…"><div class="bf-quick"><a id="vipAll">全选</a><a id="vipNone">清空</a></div><div class="bf-list">' + vals.map(function (o) {
+    return '<label class="bf-item"><input type="checkbox" value="' + esc(o.v) + '"' + (sel.indexOf(o.v) >= 0 ? " checked" : "") + '><span>' + esc(o.v) + "</span><em>" + o.n + "</em></label>";
+  }).join("") + '</div><div class="bf-foot"><button type="button" id="vipReset">清除该列</button><button type="button" class="ok" id="vipApply">确定</button></div>';
+  document.body.appendChild(pop);
+  const r = anchor.getBoundingClientRect(); let left = r.left, top = r.bottom + 6;
+  if (left + 262 > window.innerWidth - 12) left = Math.max(12, window.innerWidth - 274);
+  if (top + 360 > window.innerHeight - 12) top = Math.max(12, r.top - 360);
+  pop.style.left = left + "px"; pop.style.top = top + "px";
+  const boxes = function () { return [].slice.call(pop.querySelectorAll(".bf-item input")); };
+  pop.querySelector(".bf-x").onclick = closeBfPop;
+  pop.querySelector(".bf-find").oninput = function () { const q = this.value.trim().toLowerCase(); pop.querySelectorAll(".bf-item").forEach(function (it) { it.style.display = it.textContent.toLowerCase().indexOf(q) >= 0 ? "" : "none"; }); };
+  pop.querySelector("#vipAll").onclick = function () { boxes().forEach(function (x) { x.checked = true; }); };
+  pop.querySelector("#vipNone").onclick = function () { boxes().forEach(function (x) { x.checked = false; }); };
+  pop.querySelector("#vipReset").onclick = function () { delete S.vipCols[key]; closeBfPop(); renderTab(); };
+  pop.querySelector("#vipApply").onclick = function () {
+    const on = boxes().filter(function (x) { return x.checked; }).map(function (x) { return x.value; });
+    if (!on.length || on.length === vals.length) delete S.vipCols[key]; else S.vipCols[key] = on;
+    closeBfPop(); renderTab();
+  };
+  document.addEventListener("click", bfOutside); document.addEventListener("keydown", bfEsc); window.addEventListener("scroll", bfScrollClose, true);
+}
+function bindVipFilters() {
+  const input = document.getElementById("vipKw");
+  if (input) {
+    let composing = false, timer;
+    input.addEventListener("compositionstart", function () { composing = true; clearTimeout(timer); });
+    input.addEventListener("compositionend", function () { composing = false; S.vipKw = input.value; clearTimeout(timer); timer = setTimeout(function () { S._vipFocus = true; renderTab(); }, 280); });
+    input.oninput = function (e) { S.vipKw = input.value; clearTimeout(timer); if (composing || (e && (e.isComposing || e.keyCode === 229))) return; timer = setTimeout(function () { S._vipFocus = true; renderTab(); }, 280); };
+    input.onkeydown = function (e) { if (e.key === "Enter" && !composing && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); clearTimeout(timer); renderTab(); } };
+  }
+  document.querySelectorAll("[data-vkey]").forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); openVipPop(b.dataset.vkey, b); }; });
+  document.querySelectorAll("[data-vchip]").forEach(function (b) { b.onclick = function () { delete S.vipCols[b.dataset.vchip]; renderTab(); }; });
+  const clear = document.getElementById("vipClear"); if (clear) clear.onclick = function () { S.vipCols = {}; S.vipKw = ""; renderTab(); };
+}
 async function saveProVipField(r, field, value) {
   if (!canEditRec(r)) { toast("只能修改本人名下学员", "err"); renderTab(); return; }
   const next = JSON.parse(JSON.stringify(r)); const v = proVipOf(next);
@@ -1989,7 +2093,8 @@ async function saveProVipField(r, field, value) {
   } catch (e) { setSync("err"); toast("课消保存失败：" + e.message, "err"); }
 }
 function renderProVip() {
-  const list = vipScope().slice().sort(function (a, b) { return String(a.basic.enrollDate || "").localeCompare(String(b.basic.enrollDate || "")); });
+  const base = vipBase();
+  const list = vipFiltered(base).slice().sort(function (a, b) { return String(a.basic.enrollDate || "").localeCompare(String(b.basic.enrollDate || "")); });
   const totalHours = list.reduce(function (s, r) { return s + (Number(proVipOf(r).hours) || 0); }, 0);
   const totalUsed = list.reduce(function (s, r) { return s + vipTotalUsed(r); }, 0);
   const warned = list.filter(function (r) { return vipWarn(r).cls === "tag-danger"; }).length;
@@ -2003,16 +2108,15 @@ function renderProVip() {
     '<div class="stat"><b>' + totalUsed + '</b><span>累计课消小时数</span></div>' +
     '<div class="stat"><b>' + warned + '</b><span>定向预警人数</span></div>' +
     '<div class="stat"><b>' + opened + '</b><span>已开课人数</span></div></div>' +
-    '<div class="tbl-wrap"><table class="tbl vip-tbl"><thead><tr>' +
-    '<th>学生姓名</th><th>学员编号</th><th>考季</th><th>本科院校</th><th>本科专业</th><th>目标院校</th><th>目标专业</th><th>目标分数</th><th>报名时间</th>' +
-    '<th>专业课VIP小时数</th><th>是否定校</th><th>定校时间</th><th>定向预警</th><th>是否匹配</th><th>是否开课</th><th>历史课消</th>' +
-    VIP_MONTHS.map(function (m) { return '<th>2027年' + m + '</th>'; }).join("") +
-    '<th>总课消</th><th>课消率</th></tr></thead><tbody>' +
+    vipInfoHTML(base, list.length) +
+    '<div class="tbl-wrap"><table class="tbl vip-tbl"><thead>' +
+    '<tr><th class="pin1"><span class="th-lab">学生姓名</span><input id="vipKw" class="rf-kw" placeholder="输入姓名筛选" value="' + esc(S.vipKw || "") + '"></th>' + vipHeadHTML().replace(/^<tr>/, "") +
+    '</tr></thead><tbody>' +
     (list.map(function (r) {
       const b = r.basic, v = proVipOf(r), w = vipWarn(r), editable = canEditRec(r);
       function inp(field, val, type) { return '<input class="vip-input" data-vip="' + r.id + '" data-field="' + field + '" type="' + (type || "number") + '" min="' + (type === "date" ? "" : "0") + '" step="' + (type === "date" ? "" : "0.5") + '" value="' + esc(val === undefined || val === null ? "" : val) + '"' + (editable ? "" : " disabled") + '>'; }
       function sel(field, val) { return '<select class="vip-input" data-vip="' + r.id + '" data-field="' + field + '"' + (editable ? "" : " disabled") + '><option value="">—</option><option value="是"' + (val === "是" ? " selected" : "") + '>是</option><option value="否"' + (val === "否" ? " selected" : "") + '>否</option></select>'; }
-      return '<tr><td class="nowrap">' + esc(b.name) + '</td><td class="nowrap">' + esc(b.sid) + '</td><td>' + esc(b.season) + '</td><td>' + esc(b.undergradCollege || b.undergrad) + '</td><td>' + esc(b.major) + '</td><td>' + esc(b.targetSchool) + '</td><td>' + esc(b.targetMajor) + '</td><td>' + esc((b.targetScores || {}).pro || "—") + '</td><td class="nowrap">' + esc(b.enrollDate) + '</td>' +
+      return '<tr><td class="pin1 nowrap" title="' + esc(b.name) + '">' + esc(b.name) + '</td><td class="pin2 nowrap" title="' + esc(b.sid) + '">' + esc(b.sid) + '</td><td>' + esc(b.season) + '</td><td>' + esc(b.undergradCollege || b.undergrad) + '</td><td>' + esc(b.major) + '</td><td>' + esc(b.targetSchool) + '</td><td>' + esc(b.targetMajor) + '</td><td>' + esc((b.targetScores || {}).pro || "—") + '</td><td class="nowrap">' + esc(b.enrollDate) + '</td>' +
         '<td>' + inp("hours", v.hours) + '</td><td>' + sel("fixed", v.fixed) + '</td><td>' + inp("fixedDate", v.fixedDate, "date") + '</td><td><span class="tag ' + w.cls + '">' + w.text + '</span></td><td>' + sel("matched", v.matched) + '</td><td>' + sel("started", v.started) + '</td><td>' + inp("history", v.history) + '</td>' +
         VIP_MONTHS.map(function (m) { return '<td>' + inp("month:" + m, v.months[m]) + '</td>'; }).join("") +
         '<td class="num"><b>' + vipTotalUsed(r) + '</b></td><td class="nowrap"><span class="tag ' + (vipRate(r) >= 100 ? "tag-ok" : "tag-warn") + '">' + vipRate(r).toFixed(1) + '%</span></td></tr>';
@@ -2024,6 +2128,13 @@ function renderProVip() {
       if (r) saveProVipField(r, el.dataset.field, el.value);
     };
   });
+  bindVipFilters();
+  syncPinWidth();
+  if (S._vipFocus) {
+    S._vipFocus = false;
+    const input = document.getElementById("vipKw");
+    if (input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+  }
 }
 
 /* ---------- 模块四：学员学情信息（以学员为单位） ---------- */
