@@ -239,6 +239,10 @@ td.actions{white-space:nowrap}
 .stat span{font-size:12.5px;color:var(--muted)}
 .stat.big span{color:#ffd7dd}
 .sect{margin:6px 0 12px;font-size:16px}
+.vip-tbl{min-width:3600px}
+.vip-tbl th,.vip-tbl td{white-space:nowrap}
+.vip-input{width:86px;min-height:30px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:#fff;font-size:12px;color:var(--text)}
+.vip-input[type="date"]{width:138px}.vip-input:disabled{background:#f5f6f8;color:var(--muted)}
 
 /* 模块五 · 异动学员看板：可点击标签统计卡 */
 .mv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:12px;margin-bottom:16px}
@@ -1222,12 +1226,12 @@ function renderHeader() {
 /* ---------- 导航 ---------- */
 function tabsForRole() {
   if (S.role === "admin") return [
-    ["overview", "数据总览"], ["basic", "学员基础信息"], ["tests", "学员学情信息"], ["referral", "转续看板"], ["refund", "退费学员档案"], ["movement", "异动学员看板"], ["links", "专属链接管理"], ["settings", "同步设置"]
+    ["overview", "数据总览"], ["basic", "学员基础信息"], ["provip", "模考二 · 专业课VIP课消看板"], ["tests", "学员学情信息"], ["referral", "转续看板"], ["refund", "退费学员档案"], ["movement", "异动学员看板"], ["links", "专属链接管理"], ["settings", "同步设置"]
   ];
   if (S.role === "leader") return [
-    ["basic", "学员基础信息"], ["tests", "学员学情信息"], ["referral", "转续看板"], ["refund", "退费学员档案"], ["movement", "异动学员看板"], ["links", "本团队链接"]
+    ["basic", "学员基础信息"], ["provip", "模考二 · 专业课VIP课消看板"], ["tests", "学员学情信息"], ["referral", "转续看板"], ["refund", "退费学员档案"], ["movement", "异动学员看板"], ["links", "本团队链接"]
   ];
-  return [["basic", "我的学员 · 基础信息"], ["tests", "学员学情信息"], ["referral", "转续看板"], ["refund", "退费学员档案"], ["movement", "异动学员看板"]];
+  return [["basic", "我的学员 · 基础信息"], ["provip", "模考二 · 专业课VIP课消看板"], ["tests", "学员学情信息"], ["referral", "转续看板"], ["refund", "退费学员档案"], ["movement", "异动学员看板"]];
 }
 function switchTab(tab) {
   S.tab = tab;
@@ -1729,13 +1733,13 @@ function renderWechatBoard(list, base) {
     (S.role !== "teacher" ? "" : '<button class="primary" id="btnAdd">＋ 新增报名学员</button>') +
     (S.role === "admin" ? '<button class="primary" id="btnAdd">＋ 新增学员（代录）</button>' : "") +
     '<button class="primary" id="btnImportBasic">⬆ 批量导入基础信息</button><button id="btnExport1">导出 Excel</button></div></div>' +
-    '<div class="hint">首次录入有误可随时更正：点击表格最右侧「✎ 修改信息」即可修改该学员的全部基础信息（含学生姓名、学员编号、学生电话、性别、身份证号、生源地、本科学院、是否住宿、专业课学管、考季、报名科目、四六级成绩、院校专业等；「是否住宿」仅「集训营」项目可选）；先选<b>报名项目</b>（无忧走读 / 集训营）再选对应<b>报名课程</b>班次；选择「报名科目」后可在弹窗内填写<b>各科目标分数</b>（政治 100 / 英语 100 / 数学 150 / 专业课 150、300 或 400 满分制），用于「模块二 · 学情诊断报告」的目标对比；「家长微信」列可直接下拉切换「是 / 否」，切换后加微率看板即时刷新。也可点右上角「<b>⬆ 批量导入基础信息</b>」直接导入学管日常使用的《学员档案一表通》Excel，系统按「学员编号 + 姓名」自动匹配并填充。列表支持<b>按维度筛选</b>：点击表头列名旁的 ▾ 或上方下拉，按考季 / 报名项目 / 报名课程 / 报名科目 / 家长微信 / 负责学管等维度调取学员，可多个条件叠加，「导出 Excel」仅导出当前筛选结果。<b>列表顺序</b>：<b>未填写「报名时间」的学员固定在最上面</b>（便于及时补录），其余学员按报名时间<b>从早到晚</b>依次向下排列，同一天报名的按录入先后排列；表格表头与内容统一居中对齐。左侧「学生姓名 / 学员编号」两列已固定，横向滚动查看其它信息时始终可见。<b>「备注」列</b>显示该学员最新一条备注，点击备注框即可写新备注，并在弹窗中查看全部历史备注的内容、时间与记录人（保存后自动同步云端）。<br>本列表仅显示在读学员：已确认退费的学员自动移出，档案见「模块四 · 退费学员档案」；如需恢复，可在模块四撤销退费。</div>' +
+    '<div class="hint">首次录入有误可随时更正：点击表格最右侧「✎ 修改信息」即可修改该学员的全部基础信息（含学生姓名、学员编号、学生电话、性别、身份证号、生源地、本科学院、是否住宿、专业课学管、考季、报名科目、四六级成绩、院校专业等；「是否住宿」仅「集训营」项目可选）；先选<b>报名项目</b>（无忧走读 / 集训营）再选对应<b>报名课程</b>班次；选择「报名科目」后可在弹窗内填写<b>各科目标分数</b>（政治 100 / 英语 100 / 数学 150 / 专业课 150、300 或 400 满分制），用于「模块三 · 学情诊断报告」的目标对比；「家长微信」列可直接下拉切换「是 / 否」，切换后加微率看板即时刷新。也可点右上角「<b>⬆ 批量导入基础信息</b>」直接导入学管日常使用的《学员档案一表通》Excel，系统按「学员编号 + 姓名」自动匹配并填充。列表支持<b>按维度筛选</b>：点击表头列名旁的 ▾ 或上方下拉，按考季 / 报名项目 / 报名课程 / 报名科目 / 家长微信 / 负责学管等维度调取学员，可多个条件叠加，「导出 Excel」仅导出当前筛选结果。<b>列表顺序</b>：<b>未填写「报名时间」的学员固定在最上面</b>（便于及时补录），其余学员按报名时间<b>从早到晚</b>依次向下排列，同一天报名的按录入先后排列；表格表头与内容统一居中对齐。左侧「学生姓名 / 学员编号」两列已固定，横向滚动查看其它信息时始终可见。<b>「备注」列</b>显示该学员最新一条备注，点击备注框即可写新备注，并在弹窗中查看全部历史备注的内容、时间与记录人（保存后自动同步云端）。<br>本列表仅显示在读学员：已确认退费的学员自动移出，档案见「模块五 · 退费学员档案」；如需恢复，可在模块五撤销退费。</div>' +
     '<div class="card"><div class="card-head"><h3>家长加微率统计看板</h3><span class="muted small">已添加家长微信学员 / 该学管在读学员数（随筛选联动，已退费学员不计入）</span></div>' +
     '<div class="tbl-wrap" style="border:none"><table class="tbl basic-tbl"><thead><tr><th>学管</th><th>团队</th><th>在读学员数</th><th>已添加家长微信</th><th>加微率</th><th>完成度</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
     '<div class="legend-note" style="margin-top:10px">整体加微率：<b>' + rate + "%</b>（" + added + "/" + total + " 名在读学员已添加家长微信） · 加微率≥80% 优秀 · ≥50% 良好 · ≥30% 待提升 · &lt;30% 需重点关注</div></div>" +
     basicFilterBarHTML(allRows, list.length) +
     '<div class="tbl-wrap"><table class="tbl basic-tbl"><thead>' + basicHeadHTML() + "</thead><tbody>" +
-    (list.map(basicRowHTML).join("") || '<tr><td colspan="27" class="empty">' + (hasBf() ? "当前筛选条件下无匹配学员，可点上方「✕ 清除全部筛选」恢复全部数据" : "暂无在读学员数据（已确认退费的学员见模块四 · 退费学员档案）") + "</td></tr>") +
+    (list.map(basicRowHTML).join("") || '<tr><td colspan="27" class="empty">' + (hasBf() ? "当前筛选条件下无匹配学员，可点上方「✕ 清除全部筛选」恢复全部数据" : "暂无在读学员数据（已确认退费的学员见模块五 · 退费学员档案）") + "</td></tr>") +
     "</tbody></table></div>" +
     '<div class="count">显示 <b>' + list.length + "</b> / 共 " + allRows.length + " 名在读学员" + (hasBf() ? ' · <span class="muted">当前为筛选结果，导出 Excel 仅包含所列学员</span>' : "") + "</div>";
   bindBasicFilterBar();
@@ -1939,7 +1943,90 @@ function openBasicModal(rec) {
   };
 }
 
-/* ---------- 模块二：学员学情信息（以学员为单位） ---------- */
+/* ---------- 模考二：专业课VIP课消看板 ---------- */
+const VIP_MONTHS = ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"];
+function isProVip(r) { return /vip/i.test(String((r.basic || {}).proCourse || "")); }
+function vipTotalHours(r) {
+  const m = String((r.basic || {}).proCourse || "").match(/(\d+)\s*h/i);
+  return m ? +m[1] : 0;
+}
+function proVipOf(r) {
+  if (!r.proVip || typeof r.proVip !== "object") r.proVip = {};
+  const v = r.proVip;
+  if (v.hours === "" || v.hours === undefined || v.hours === null) v.hours = vipTotalHours(r);
+  if (!v.months || typeof v.months !== "object") v.months = {};
+  VIP_MONTHS.forEach(function (m) { if (v.months[m] === undefined || v.months[m] === null) v.months[m] = ""; });
+  return v;
+}
+function vipMonthSum(r) { const v = proVipOf(r); return VIP_MONTHS.reduce(function (s, m) { return s + (Number(v.months[m]) || 0); }, 0); }
+function vipTotalUsed(r) { const v = proVipOf(r); return (Number(v.history) || 0) + vipMonthSum(r); }
+function vipRate(r) { const total = Number(proVipOf(r).hours) || 0; return total > 0 ? vipTotalUsed(r) / total * 100 : 0; }
+function dayDiff(a, b) {
+  const pa = String(a || "").match(/^(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})/);
+  const pb = String(b || "").match(/^(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})/);
+  if (!pa || !pb) return null;
+  const da = new Date(+pa[1], +pa[2] - 1, +pa[3]), db = new Date(+pb[1], +pb[2] - 1, +pb[3]);
+  return Math.round((da - db) / 86400000);
+}
+function vipWarn(r) {
+  const d = dayDiff(proVipOf(r).fixedDate, r.basic.enrollDate);
+  if (d === null) return { text: "待定校", cls: "tag-warn" };
+  return d >= 30 ? { text: "预警（" + d + "天）", cls: "tag-danger" } : { text: "正常（" + d + "天）", cls: "tag-ok" };
+}
+function vipScope() { return visibleStudents().filter(isProVip); }
+async function saveProVipField(r, field, value) {
+  if (!canEditRec(r)) { toast("只能修改本人名下学员", "err"); renderTab(); return; }
+  const next = JSON.parse(JSON.stringify(r)); const v = proVipOf(next);
+  if (field === "history") v.history = value === "" ? "" : Math.max(0, Number(value) || 0);
+  else if (field === "hours") v.hours = value === "" ? "" : Math.max(0, Number(value) || 0);
+  else if (field.indexOf("month:") === 0) v.months[field.slice(6)] = value === "" ? "" : Math.max(0, Number(value) || 0);
+  else v[field] = value;
+  next.updatedAt = Date.now();
+  try {
+    await Store.save(next);
+    const i = S.students.findIndex(function (x) { return x.id === next.id; }); if (i >= 0) S.students[i] = next;
+    setSync("ok"); renderTab();
+  } catch (e) { setSync("err"); toast("课消保存失败：" + e.message, "err"); }
+}
+function renderProVip() {
+  const list = vipScope().slice().sort(function (a, b) { return String(a.basic.enrollDate || "").localeCompare(String(b.basic.enrollDate || "")); });
+  const totalHours = list.reduce(function (s, r) { return s + (Number(proVipOf(r).hours) || 0); }, 0);
+  const totalUsed = list.reduce(function (s, r) { return s + vipTotalUsed(r); }, 0);
+  const warned = list.filter(function (r) { return vipWarn(r).cls === "tag-danger"; }).length;
+  const opened = list.filter(function (r) { return proVipOf(r).started === "是"; }).length;
+  document.getElementById("main").innerHTML =
+    '<div class="pagehead"><h2>模考二 · 专业课VIP课消看板</h2></div>' +
+    '<div class="hint">自动纳入基础信息中专业课项目为 <b>专业课VIP20H / 专业课VIP40H / 专业课70HVIP</b> 的学员。姓名、编号、考季、院校专业、目标分数、报名时间均从基础信息实时同步；报名VIP总小时数默认按课程同步，此后可手动修改。总课消 = 历史课消（2027年1月前）+ 2027年1—12月月度课消；课消率 = 总课消 ÷ 报名VIP总小时数。定向预警：定校时间与报名时间相差 <b>30天及以上</b> 为预警，不足30天为正常。</div>' +
+    '<div class="stats-grid">' +
+    '<div class="stat"><b>' + list.length + '</b><span>VIP学员</span></div>' +
+    '<div class="stat"><b>' + totalHours + '</b><span>报名VIP总小时数</span></div>' +
+    '<div class="stat"><b>' + totalUsed + '</b><span>累计课消小时数</span></div>' +
+    '<div class="stat"><b>' + warned + '</b><span>定向预警人数</span></div>' +
+    '<div class="stat"><b>' + opened + '</b><span>已开课人数</span></div></div>' +
+    '<div class="tbl-wrap"><table class="tbl vip-tbl"><thead><tr>' +
+    '<th>学生姓名</th><th>学员编号</th><th>考季</th><th>本科院校</th><th>本科专业</th><th>目标院校</th><th>目标专业</th><th>目标分数</th><th>报名时间</th>' +
+    '<th>专业课VIP小时数</th><th>是否定校</th><th>定校时间</th><th>定向预警</th><th>是否匹配</th><th>是否开课</th><th>历史课消</th>' +
+    VIP_MONTHS.map(function (m) { return '<th>2027年' + m + '</th>'; }).join("") +
+    '<th>总课消</th><th>课消率</th></tr></thead><tbody>' +
+    (list.map(function (r) {
+      const b = r.basic, v = proVipOf(r), w = vipWarn(r), editable = canEditRec(r);
+      function inp(field, val, type) { return '<input class="vip-input" data-vip="' + r.id + '" data-field="' + field + '" type="' + (type || "number") + '" min="' + (type === "date" ? "" : "0") + '" step="' + (type === "date" ? "" : "0.5") + '" value="' + esc(val === undefined || val === null ? "" : val) + '"' + (editable ? "" : " disabled") + '>'; }
+      function sel(field, val) { return '<select class="vip-input" data-vip="' + r.id + '" data-field="' + field + '"' + (editable ? "" : " disabled") + '><option value="">—</option><option value="是"' + (val === "是" ? " selected" : "") + '>是</option><option value="否"' + (val === "否" ? " selected" : "") + '>否</option></select>'; }
+      return '<tr><td class="nowrap">' + esc(b.name) + '</td><td class="nowrap">' + esc(b.sid) + '</td><td>' + esc(b.season) + '</td><td>' + esc(b.undergradCollege || b.undergrad) + '</td><td>' + esc(b.major) + '</td><td>' + esc(b.targetSchool) + '</td><td>' + esc(b.targetMajor) + '</td><td>' + esc((b.targetScores || {}).pro || "—") + '</td><td class="nowrap">' + esc(b.enrollDate) + '</td>' +
+        '<td>' + inp("hours", v.hours) + '</td><td>' + sel("fixed", v.fixed) + '</td><td>' + inp("fixedDate", v.fixedDate, "date") + '</td><td><span class="tag ' + w.cls + '">' + w.text + '</span></td><td>' + sel("matched", v.matched) + '</td><td>' + sel("started", v.started) + '</td><td>' + inp("history", v.history) + '</td>' +
+        VIP_MONTHS.map(function (m) { return '<td>' + inp("month:" + m, v.months[m]) + '</td>'; }).join("") +
+        '<td class="num"><b>' + vipTotalUsed(r) + '</b></td><td class="nowrap"><span class="tag ' + (vipRate(r) >= 100 ? "tag-ok" : "tag-warn") + '">' + vipRate(r).toFixed(1) + '%</span></td></tr>';
+    }).join("") || '<tr><td colspan="30" class="empty">暂无专业课VIP课时学员，请先在基础信息选择相应专业课项目</td></tr>') +
+    '</tbody></table></div>';
+  document.querySelectorAll("[data-vip]").forEach(function (el) {
+    el.onchange = function () {
+      const r = S.students.find(function (x) { return x.id === el.dataset.vip; });
+      if (r) saveProVipField(r, el.dataset.field, el.value);
+    };
+  });
+}
+
+/* ---------- 模块四：学员学情信息（以学员为单位） ---------- */
 function latestEntry(arr) { return arr && arr.length ? arr[arr.length - 1] : null; }
 
 function stuCardHTML(r) {
@@ -2047,8 +2134,8 @@ function toggleAllCards() {
 function renderTests() {
   const list = applyFilters(visibleStudents(), true).filter(function (r) { return !isRefunded(r); });
   document.getElementById("main").innerHTML =
-    '<div class="pagehead"><h2>模块二 · 学员学情信息</h2><div class="pagenav"><button class="primary" id="btnBatchImport">⬆ 批量导入成绩</button><button id="btnExport2">导出 Excel</button></div></div>' +
-    '<div class="hint">本看板以<b>每位学员为单位</b>汇总四类测试成绩，仅显示在读学员（已确认退费的学员自动移出，档案见「模块四 · 退费学员档案」）。<b>测试成绩默认折叠</b>以保持页面简洁，点击卡片左侧「▸ 测试成绩」即可展开并录入 / 修改成绩；组织集中测试后点右上角「⬆ 批量导入成绩」，下载模板（<b>已自动填好学员姓名与编号</b>）交给学管填写分数即可一次性导入；点击「📄 学情诊断报告」可导出含<b>目标分数对比</b>与<b>分阶段备考建议</b>的学情报告；未回传成绩的测试不会出现在报告中。</div>' +
+    '<div class="pagehead"><h2>模块三 · 学员学情信息</h2><div class="pagenav"><button class="primary" id="btnBatchImport">⬆ 批量导入成绩</button><button id="btnExport2">导出 Excel</button></div></div>' +
+    '<div class="hint">本看板以<b>每位学员为单位</b>汇总四类测试成绩，仅显示在读学员（已确认退费的学员自动移出，档案见「模块五 · 退费学员档案」）。<b>测试成绩默认折叠</b>以保持页面简洁，点击卡片左侧「▸ 测试成绩」即可展开并录入 / 修改成绩；组织集中测试后点右上角「⬆ 批量导入成绩」，下载模板（<b>已自动填好学员姓名与编号</b>）交给学管填写分数即可一次性导入；点击「📄 学情诊断报告」可导出含<b>目标分数对比</b>与<b>分阶段备考建议</b>的学情报告；未回传成绩的测试不会出现在报告中。</div>' +
     '<div class="toolbar-row">' + filterBarHTML({ noKw: true }) +
     '<div class="test-searchbar"><input id="testKw" class="search" placeholder="🔍 搜索学员姓名 / 学员编号" value="' + esc(S.testKw) + '"><button class="mini" id="btnFoldAll">全部展开</button><span class="kwcount" id="kwCount"></span></div></div>' +
     '<div id="stuList"></div>';
@@ -2503,7 +2590,7 @@ function openTestEntryModal(testKey, rec) {
   };
 }
 
-/* ---------- 模块三：表头多维筛选（2026-12-14，独立于模块一 basicCols） ----------
+/* ---------- 模块四：表头多维筛选（2026-12-14，独立于模块一 basicCols） ----------
    状态放 S.rfKw（姓名输入）/ S.rfCols（列多选），与模块一互不干扰。
    姓名输入只做局部刷新（见 refreshReferralBody），避免中文输入法组合被打断。 */
 const RF_EMPTY = "（未填）";
@@ -2592,7 +2679,7 @@ function rfInfoHTML(shown, total) {
     (rfHasFilter() ? '<button type="button" class="bf-clear" id="rfClear">✕ 清除筛选</button>' : "") +
     '<span class="bf-tip">表头列名旁的 <b>▾</b> 可按该列筛选（可多选、多列叠加）；「学生姓名」列可直接输入姓名查找。导出 Excel 仅含当前筛选结果。</span></div>';
 }
-/* 模块三表头漏斗浮层（独立 id，逻辑对齐模块一 openBfPop） */
+/* 模块四表头漏斗浮层（独立 id，逻辑对齐模块一 openBfPop） */
 function closeRfPop() {
   const p = document.getElementById("rfPop"); if (p) p.remove();
   document.removeEventListener("click", rfOutside);
@@ -2685,7 +2772,7 @@ function referralRowHTML(r) {
     '<td><span class="tag ' + L.cls + '"' + (L.capped ? ' title="含「校园代理」且推荐工单为 0：按规则不进入重点层 / 潜力层"' : "") + ">" + L.label + " · " + L.score + "分</span></td>" +
     '<td class="actions">' + (canEditRec(r) ? '<button class="mini" data-layer="' + r.id + '">转介绍分层</button><button class="mini primary" data-mvedit="' + r.id + '">异动管控</button>' : '<span class="muted">只读</span>') + "</td></tr>";
 }
-/* ---------- 模块三 · 周维护日报（2026-12-09） ----------
+/* ---------- 模块四 · 周维护日报（2026-12-09） ----------
    目的：让管理员按「周 × 每日 × 学管」查看分层维护量及分层构成。
    数据来源：学员记录上的 layerLog（每次保存「转介绍分层」时写入 {t,k,s}），
    无日志的历史学员回退到 updatedAt 所在日估算，保证上线即可看到本周数据。 */
@@ -2792,7 +2879,7 @@ function renderReferral() {
   const cnt = { S: 0, A: 0, B: 0, C: 0 };
   list.forEach(function (r) { cnt[computeLayer(r.referral).key]++; });
   document.getElementById("main").innerHTML =
-    '<div class="pagehead"><h2>模块三 · 转续看板 & 风险学员管控</h2><div class="pagenav"><button id="btnExport3">导出 Excel</button></div></div>' +
+    '<div class="pagehead"><h2>模块四 · 转续看板 & 风险学员管控</h2><div class="pagenav"><button id="btnExport3">导出 Excel</button></div></div>' +
     filterBarHTML() +
     '<div id="rfInfoSlot">' + rfInfoHTML(list.length, base.length) + "</div>" +
     weekReportHTML() +
@@ -2805,7 +2892,7 @@ function renderReferral() {
     "</div>" +
     '<button type="button" class="legend-toggle' + (S.legendOpen ? " open" : "") + '" id="legendToggle"><span class="caret">▸</span>' + (S.legendOpen ? "收起分层标准与计分规则" : "展开分层标准与计分规则") + "</button>" +
     "</div>" +
-    '<div class="legend-note" id="legendNote" style="display:' + (S.legendOpen ? "block" : "none") + '">分层标准（系统自动判定，2026-12-01 重构）：<b>学员身份 / 推荐工单数量 / 互动性 / 身边同学考研人数 四项满分各 5 分，总分 20 分</b>。总分 = 身份分（校级5 / 班级干部4 / 校园代理3 / 社团干部2 / 无1） + 推荐工单分（推荐 0 人 → 0 分 / 1-2 人 → 3 分 / 3 人及以上 → 5 分） + 互动分（互动配合度高5 / 互动度一般3 / 互动度性低0） + 身边考研人数分（≥5人5 / 3-4人3 / 1-2人1 / 0人0）<br>S级≥16分 · A级11-15分 · B级6-10分 · C级≤5分。标签更新后分层自动刷新，无需手工归类。<br><b>推荐工单数量</b>下拉仍按实际 0-10 记录，系统仅按上述三档折算计分（满分 5 分）。<br><b>身边同学考研人数</b>按 ≥5人 / 3-4人 / 1-2人 / 0人 四档下拉录入，档位与计分标准一一对应（5 / 3 / 1 / 0 分）；历史填写的具体人数会自动归入对应档位。<br><b>录入与计分（2026-12-04 更新）：</b><b>学员身份</b>中「无干部身份」为<b>单选独占</b>（选中后不能勾选其它身份，勾选任一干部身份时自动取消它），其余 4 项<b>可多选</b>；<b>互动性改为单选下拉</b>。身份分按所选标签中的<b>最高分</b>计（多选好标签不会反而降分），互动分按所选档位计；异动管控标签不计入分层，由单独弹窗维护并在下方风险清单与「模块五 · 异动学员看板」管控。<br><b>重点规则：</b>学员身份含「校园代理」且推荐工单为 0（或未填）时，该学员<b>不进入 S 级·重点层与 A 级·潜力层</b>（最高记为 B 级·培养层）。<br>互动性（2026-12-04 改为单选下拉）：互动配合度高（学习主动性高）/ 互动度一般（常规配合）/ 互动度性低（配合度低）三档单选；历史记录中的旧互动标签（作业提交度高 / 出勤率高 / 出勤率预警 / 作业打卡预警 / 失联）按原分值兼容计算，编辑时以「历史值」选项保留；历史多选记录打开弹窗时自动取评分最高的一项，保存后归为单选且分层评分不下降。<br><b>操作列已拆分为「转介绍分层」与「异动管控」两个按钮，分别弹窗维护。</b>异动管控中「正常无异动」「已退费」为<b>状态单选</b>（选中任一个后不能勾选其它异动类型），出勤风险 / 作业打卡风险 / 失联 / 学习配合度低 / 退费异动 五项<b>可多选</b>但与两个状态互斥；勾选「已退费」需二次核实确认，确认后该学员自动转入「模块四 · 退费学员档案」并打开退费信息登记。</div></div>' +
+    '<div class="legend-note" id="legendNote" style="display:' + (S.legendOpen ? "block" : "none") + '">分层标准（系统自动判定，2026-12-01 重构）：<b>学员身份 / 推荐工单数量 / 互动性 / 身边同学考研人数 四项满分各 5 分，总分 20 分</b>。总分 = 身份分（校级5 / 班级干部4 / 校园代理3 / 社团干部2 / 无1） + 推荐工单分（推荐 0 人 → 0 分 / 1-2 人 → 3 分 / 3 人及以上 → 5 分） + 互动分（互动配合度高5 / 互动度一般3 / 互动度性低0） + 身边考研人数分（≥5人5 / 3-4人3 / 1-2人1 / 0人0）<br>S级≥16分 · A级11-15分 · B级6-10分 · C级≤5分。标签更新后分层自动刷新，无需手工归类。<br><b>推荐工单数量</b>下拉仍按实际 0-10 记录，系统仅按上述三档折算计分（满分 5 分）。<br><b>身边同学考研人数</b>按 ≥5人 / 3-4人 / 1-2人 / 0人 四档下拉录入，档位与计分标准一一对应（5 / 3 / 1 / 0 分）；历史填写的具体人数会自动归入对应档位。<br><b>录入与计分（2026-12-04 更新）：</b><b>学员身份</b>中「无干部身份」为<b>单选独占</b>（选中后不能勾选其它身份，勾选任一干部身份时自动取消它），其余 4 项<b>可多选</b>；<b>互动性改为单选下拉</b>。身份分按所选标签中的<b>最高分</b>计（多选好标签不会反而降分），互动分按所选档位计；异动管控标签不计入分层，由单独弹窗维护并在下方风险清单与「模块六 · 异动学员看板」管控。<br><b>重点规则：</b>学员身份含「校园代理」且推荐工单为 0（或未填）时，该学员<b>不进入 S 级·重点层与 A 级·潜力层</b>（最高记为 B 级·培养层）。<br>互动性（2026-12-04 改为单选下拉）：互动配合度高（学习主动性高）/ 互动度一般（常规配合）/ 互动度性低（配合度低）三档单选；历史记录中的旧互动标签（作业提交度高 / 出勤率高 / 出勤率预警 / 作业打卡预警 / 失联）按原分值兼容计算，编辑时以「历史值」选项保留；历史多选记录打开弹窗时自动取评分最高的一项，保存后归为单选且分层评分不下降。<br><b>操作列已拆分为「转介绍分层」与「异动管控」两个按钮，分别弹窗维护。</b>异动管控中「正常无异动」「已退费」为<b>状态单选</b>（选中任一个后不能勾选其它异动类型），出勤风险 / 作业打卡风险 / 失联 / 学习配合度低 / 退费异动 五项<b>可多选</b>但与两个状态互斥；勾选「已退费」需二次核实确认，确认后该学员自动转入「模块五 · 退费学员档案」并打开退费信息登记。</div></div>' +
     '<div class="tbl-wrap"><table class="tbl rf-tbl"><thead>' +
     '<tr><th class="rf-name-th"><span class="th-lab">学生姓名</span><input id="rfKw" class="rf-kw" placeholder="输入姓名筛选" value="' + esc(S.rfKw || "") + '"></th>' +
     rfHeadHTML() +
@@ -2837,7 +2924,7 @@ function renderReferral() {
   if (lt) lt.onclick = function () { S.legendOpen = !S.legendOpen; renderReferral(); };
 }
 
-/* 模块三表格行按钮 + 导出绑定（全量重绘与姓名局部刷新共用） */
+/* 模块四表格行按钮 + 导出绑定（全量重绘与姓名局部刷新共用） */
 function bindReferralTable(list) {
   const ex = document.getElementById("btnExport3");
   if (ex) ex.onclick = function () { exportReferral(list); };
@@ -2851,7 +2938,7 @@ function bindRfFunnels() {
 }
 function bindRfClear() {
   const c = document.getElementById("rfClear");
-  if (c) c.onclick = function () { S.rfCols = {}; S.rfKw = ""; renderReferral(); toast("已清除模块三全部筛选", "ok"); };
+  if (c) c.onclick = function () { S.rfCols = {}; S.rfKw = ""; renderReferral(); toast("已清除模块四全部筛选", "ok"); };
   document.querySelectorAll("#main [data-rfx]").forEach(function (x) {
     x.onclick = function () { const k = x.dataset.rfx; if (k === "__kw") S.rfKw = ""; else delete S.rfCols[k]; renderReferral(); };
   });
@@ -3015,7 +3102,7 @@ function interactionOne(ref) {
   return best;
 }
 
-/* ---------- 模块三弹窗（2026-12-03e 拆分）：转介绍分层 / 异动管控 各自独立弹窗 ---------- */
+/* ---------- 模块四弹窗（2026-12-03e 拆分）：转介绍分层 / 异动管控 各自独立弹窗 ---------- */
 /* ① 转介绍分层：只维护 学员身份 / 推荐工单数量 / 互动性 / 身边同学考研人数，
       不改动 movements 与 refund，避免覆盖另一弹窗已保存的异动标签 */
 function openLayerModal(rec) {
@@ -3064,7 +3151,7 @@ function openLayerModal(rec) {
     rec.referral.tickets = tickets;
     rec.referral.peers = peers;
     /* 分层维护流水（2026-12-09）：记录每次「转介绍分层」保存的时间与分层结果，
-       供模块三「周维护日报」按天还原各学管维护量；仅保留最近 180 条，避免记录膨胀 */
+       供模块四「周维护日报」按天还原各学管维护量；仅保留最近 180 条，避免记录膨胀 */
     const L = computeLayer(rec.referral);
     rec.layerLog = (Array.isArray(rec.layerLog) ? rec.layerLog.slice(-179) : []);
     rec.layerLog.push({ t: Date.now(), k: L.key, s: L.score });
@@ -3081,9 +3168,9 @@ function openMovementModal(rec) {
   openModal('<h3>异动管控 · ' + esc(rec.basic.name) + "（" + esc(rec.basic.sid) + "）</h3>" +
     '<div class="form">' +
     mpickHTML("mvMv", "异动管控标签", MOVEMENTS, mvSel,
-      '<div class="hintbox">「正常无异动」「已退费」为<b>状态单选</b>，选中任一个后不能再勾选其它异动类型；「出勤风险 / 作业打卡风险 / 失联 / 学习配合度低 / 退费异动」五项<b>可多选</b>，但勾选其中任一项时不能同时选中两个状态。未勾选任何风险项时保存将自动记为「正常无异动」。<br>勾选「已退费」保存时需再次核实确认，确认后该学员从模块一 / 二 / 三移出，自动转入「模块四 · 退费学员档案」并打开退费信息登记（如需恢复可在模块四撤销退费）。</div>',
+      '<div class="hintbox">「正常无异动」「已退费」为<b>状态单选</b>，选中任一个后不能再勾选其它异动类型；「出勤风险 / 作业打卡风险 / 失联 / 学习配合度低 / 退费异动」五项<b>可多选</b>，但勾选其中任一项时不能同时选中两个状态。未勾选任何风险项时保存将自动记为「正常无异动」。<br>勾选「已退费」保存时需再次核实确认，确认后该学员从模块一 / 二 / 三移出，自动转入「模块五 · 退费学员档案」并打开退费信息登记（如需恢复可在模块五撤销退费）。</div>',
       ["正常无异动", "已退费"]) +
-    '<div class="hint">本弹窗仅维护<b>异动管控</b>标签，保存后立即同步到「模块五 · 异动学员看板」；转介绍分层相关信息请点操作列「转介绍分层」按钮调整。</div>' +
+    '<div class="hint">本弹窗仅维护<b>异动管控</b>标签，保存后立即同步到「模块六 · 异动学员看板」；转介绍分层相关信息请点操作列「转介绍分层」按钮调整。</div>' +
     "</div>" +
     '<div class="modal-foot"><button class="primary" id="mvSave">保存</button><button id="mvCancel">取消</button></div>');
   document.getElementById("mvCancel").onclick = closeModal;
@@ -3093,7 +3180,7 @@ function openMovementModal(rec) {
     if (!movements.length) movements = ["正常无异动"];
     const nowRefunded = movements.indexOf("已退费") >= 0;
     if (nowRefunded && !isRefunded(rec)) {
-      const ok2 = confirm("【退费核实 · 再次确认】\n\n请核实学员「" + rec.basic.name + "（" + rec.basic.sid + "）」是否真实已退费。\n\n确认后该学员将从「我的学员 · 基础信息」「学员学情信息」「转续看板」中移出，自动转入「模块四 · 退费学员档案」，并需补充退费时间 / 退费金额 / 退费原因。\n\n是否确认该学员已真实退费？");
+      const ok2 = confirm("【退费核实 · 再次确认】\n\n请核实学员「" + rec.basic.name + "（" + rec.basic.sid + "）」是否真实已退费。\n\n确认后该学员将从「我的学员 · 基础信息」「学员学情信息」「转续看板」中移出，自动转入「模块五 · 退费学员档案」，并需补充退费时间 / 退费金额 / 退费原因。\n\n是否确认该学员已真实退费？");
       if (!ok2) { toast("未通过退费核实确认，请取消「已退费」标签后再保存", "err"); return; }
     }
     const oldRefund = (rec.referral || {}).refund || {};
@@ -3106,7 +3193,7 @@ function openMovementModal(rec) {
     closeModal();
     await upsertRec(rec);
     if (nowRefunded) {
-      toast("已确认退费，「" + rec.basic.name + "」已转入模块四 · 退费学员档案，请补充退费信息", "ok");
+      toast("已确认退费，「" + rec.basic.name + "」已转入模块五 · 退费学员档案，请补充退费信息", "ok");
       switchTab("refund");
       openRefundModal(rec);   // 确认后直接弹出退费信息登记，形成闭环
     } else {
@@ -3115,7 +3202,7 @@ function openMovementModal(rec) {
   };
 }
 
-/* ---------- 模块四：退费学员档案 ---------- */
+/* ---------- 模块五：退费学员档案 ---------- */
 function refundRowHTML(r) {
   const rf = (r.referral || {}).refund || {};
   const filled = rf.amount !== "" && rf.amount != null && rf.reason;
@@ -3134,14 +3221,14 @@ function renderRefund() {
   const totalAmt = list.reduce(function (s, r) { const v = parseFloat(((r.referral || {}).refund || {}).amount); return s + (isNaN(v) ? 0 : v); }, 0);
   const filledN = list.filter(function (r) { const rf = (r.referral || {}).refund || {}; return rf.amount !== "" && rf.amount != null && rf.reason; }).length;
   document.getElementById("main").innerHTML =
-    '<div class="pagehead"><h2>模块四 · 退费学员档案</h2><div class="pagenav"><button id="btnExport4">导出 Excel</button></div></div>' +
+    '<div class="pagehead"><h2>模块五 · 退费学员档案</h2><div class="pagenav"><button id="btnExport4">导出 Excel</button></div></div>' +
     filterBarHTML() +
     '<div class="stats-grid">' +
     '<div class="stat big"><b>' + list.length + "</b><span>已确认退费学员</span></div>" +
     '<div class="stat"><b>¥' + totalAmt.toLocaleString("zh-CN") + "</b><span>退费金额合计</span></div>" +
     '<div class="stat"><b>' + filledN + " / " + list.length + "</b><span>退费信息已齐全</span></div>" +
     "</div>" +
-    '<div class="hint">学员在「模块三 · 转续看板」中标记为「已退费」并通过二次核实确认后，自动转入本模块，并从模块一 / 二 / 三移出（仅在此档案保留）。请补充退费时间 / 退费金额 / 退费原因，便于统计退费情况。<br>若退费标记有误，点「✎ 登记 / 修改退费信息」弹窗中的「↩ 撤销退费，恢复为在读」即可恢复。</div>' +
+    '<div class="hint">学员在「模块四 · 转续看板」中标记为「已退费」并通过二次核实确认后，自动转入本模块，并从模块一 / 二 / 三移出（仅在此档案保留）。请补充退费时间 / 退费金额 / 退费原因，便于统计退费情况。<br>若退费标记有误，点「✎ 登记 / 修改退费信息」弹窗中的「↩ 撤销退费，恢复为在读」即可恢复。</div>' +
     '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>学生姓名</th><th>学员编号</th>' +
     (S.role !== "teacher" ? "<th>负责学管</th>" : "") +
     "<th>报名金额(¥)</th><th>退费时间</th><th>退费金额(¥)</th><th>退费原因</th><th>信息状态</th><th class=\"sticky-right\">操作</th></tr></thead><tbody>" +
@@ -3165,7 +3252,7 @@ function openRefundModal(rec) {
     '<button id="rdRevert" style="margin-right:auto;color:var(--red);border-color:#f3c2c2">↩ 撤销退费，恢复为在读</button></div>');
   document.getElementById("rdCancel").onclick = closeModal;
   document.getElementById("rdRevert").onclick = async function () {
-    if (!confirm("【撤销退费 · 再次确认】\n\n确认将「" + rec.basic.name + "（" + rec.basic.sid + "）」恢复为在读学员吗？\n\n恢复后该学员将重新出现在模块一「我的学员」、模块二学情看板与模块三转续看板，已登记的退费时间 / 金额 / 原因将被清空。\n\n是否确认撤销退费？")) return;
+    if (!confirm("【撤销退费 · 再次确认】\n\n确认将「" + rec.basic.name + "（" + rec.basic.sid + "）」恢复为在读学员吗？\n\n恢复后该学员将重新出现在模块一「我的学员」、模块三学情看板与模块四转续看板，已登记的退费时间 / 金额 / 原因将被清空。\n\n是否确认撤销退费？")) return;
     rec.referral = rec.referral || {};
     const left = movementsOf(rec.referral).filter(function (v) { return v !== "已退费"; });
     setTags(rec.referral, "movement", left.length ? left : ["正常无异动"]);   // 保留其它风险标签，仅去掉已退费
@@ -3186,8 +3273,8 @@ function openRefundModal(rec) {
   };
 }
 
-/* ---------- 模块五：异动学员看板（按「异动管控」标签统计，2026-12-03） ---------- */
-/* 数据来源 = 模块三「转续看板 → 异动管控」独立弹窗里的 7 项标签，
+/* ---------- 模块六：异动学员看板（按「异动管控」标签统计，2026-12-03） ---------- */
+/* 数据来源 = 模块四「转续看板 → 异动管控」独立弹窗里的 7 项标签，
    读取统一走 movementsOf()（兼容云端旧单值 movement）。学管看重点跟盯，管理员/负责人额外看按学管分布。 */
 const MV_NORMAL = "正常无异动";
 const MV_REFUNDED = "已退费";
@@ -3236,7 +3323,7 @@ function mvCardHTML(m, cnt, base, on) {
   const color = cls === "tag-ok" ? "var(--green)" : cls === "tag-danger" ? "var(--red)" : "var(--orange)";
   const pct = base ? Math.round(cnt / base * 100) : 0;
   return '<button type="button" class="mv-card' + (on ? " on" : "") + '" data-mvtag="' + esc(m) + '">' +
-    '<div class="mv-name"><span class="tag ' + cls + '">' + esc(m) + "</span>" + (m === MV_REFUNDED ? '<span class="mv-tip">归模块四</span>' : "") + "</div>" +
+    '<div class="mv-name"><span class="tag ' + cls + '">' + esc(m) + "</span>" + (m === MV_REFUNDED ? '<span class="mv-tip">归模块五</span>' : "") + "</div>" +
     '<div class="mv-num" style="color:' + color + '">' + cnt + ' <small>人</small></div>' +
     '<div class="mv-sub">占在读学员 ' + pct + "%" + (m === MV_REFUNDED ? " · 不计入在读" : "") + "</div>" +
     '<div class="mv-bar"><i style="width:' + Math.min(pct, 100) + "%;background:" + color + '"></i></div>' +
@@ -3289,15 +3376,15 @@ function renderMovement() {
   const head = "<th>学生姓名</th><th>学员编号</th>" + (S.role !== "teacher" ? "<th>负责学管</th>" : "") +
     "<th>团队</th><th>报名项目</th><th>报名课程</th><th>异动管控</th><th>互动性</th><th>转介绍分层</th><th>最近更新</th><th class=\"sticky-right\">操作</th>";
   document.getElementById("main").innerHTML =
-    '<div class="pagehead"><h2>模块五 · 异动学员看板 & 重点跟盯</h2><div class="pagenav"><button id="btnExport5">导出 Excel</button></div></div>' +
+    '<div class="pagehead"><h2>模块六 · 异动学员看板 & 重点跟盯</h2><div class="pagenav"><button id="btnExport5">导出 Excel</button></div></div>' +
     filterBarHTML() +
-    '<div class="hint">本看板按<b>「异动管控」标签</b>统计学员——标签由学管在<b>模块三 · 转续看板</b>操作列点「异动管控」按钮，或在本清单点「✎ 修改异动」后，在独立弹窗中勾选（出勤风险 / 作业打卡风险 / 失联 / 学习配合度低 / 退费异动 / 正常无异动 / 已退费）。<b>学管</b>可在此集中查看自己名下需要<b>重点跟盯</b>的异动学员，直接点「✎ 修改异动」即时调整；<b>管理员 / 负责人</b>可通过下方「各学管异动管控分布」查看整体情况并横向对比。<br>口径：<b>重点跟盯</b>＝在读学员中勾选了任一异动标签（失联 / 退费异动 / 学习配合度低 / 出勤风险 / 作业打卡风险）的学员；<b>正常无异动</b>为无风险学员；<b>已退费</b>学员已转入「模块四 · 退费学员档案」，不计入在读，此处仅单独列出便于整体查看。风险类标签<b>可多选</b>，「正常无异动」「已退费」为状态单选且不能与风险标签并存；同一学员会分别计入其每一个风险标签，因此各标签人数之和可能大于异动学员总数。点击上方任一标签卡可只查看该标签学员，再点一次恢复「全部重点跟盯」。</div>' +
+    '<div class="hint">本看板按<b>「异动管控」标签</b>统计学员——标签由学管在<b>模块四 · 转续看板</b>操作列点「异动管控」按钮，或在本清单点「✎ 修改异动」后，在独立弹窗中勾选（出勤风险 / 作业打卡风险 / 失联 / 学习配合度低 / 退费异动 / 正常无异动 / 已退费）。<b>学管</b>可在此集中查看自己名下需要<b>重点跟盯</b>的异动学员，直接点「✎ 修改异动」即时调整；<b>管理员 / 负责人</b>可通过下方「各学管异动管控分布」查看整体情况并横向对比。<br>口径：<b>重点跟盯</b>＝在读学员中勾选了任一异动标签（失联 / 退费异动 / 学习配合度低 / 出勤风险 / 作业打卡风险）的学员；<b>正常无异动</b>为无风险学员；<b>已退费</b>学员已转入「模块五 · 退费学员档案」，不计入在读，此处仅单独列出便于整体查看。风险类标签<b>可多选</b>，「正常无异动」「已退费」为状态单选且不能与风险标签并存；同一学员会分别计入其每一个风险标签，因此各标签人数之和可能大于异动学员总数。点击上方任一标签卡可只查看该标签学员，再点一次恢复「全部重点跟盯」。</div>' +
     '<div class="stats-grid">' +
     '<div class="stat big"><b>' + active.length + "</b><span>在读学员</span></div>" +
     '<div class="stat"><b>' + focusN + "</b><span>需重点跟盯学员</span></div>" +
     '<div class="stat"><b>' + rate + '%</b><span>异动占比（占在读）</span></div>' +
     '<div class="stat"><b>' + normalN + "</b><span>正常无异动学员</span></div>" +
-    '<div class="stat"><b>' + refunded.length + "</b><span>已退费学员 · 归模块四</span></div>" +
+    '<div class="stat"><b>' + refunded.length + "</b><span>已退费学员 · 归模块五</span></div>" +
     "</div>" +
     '<h3 class="sect">按异动管控标签统计<span class="muted small" style="font-weight:400"> · 点击卡片筛选下方清单</span></h3>' +
     '<div class="mv-grid" id="mvCards">' +
@@ -3321,7 +3408,7 @@ function renderMovement() {
     const t = S.mvTag || "";
     const list = mvSort(mvListFor(active, refunded, t));
     document.getElementById("mvListTitle").textContent = t ? "「" + t + "」学员清单" : "重点跟盯学员清单";
-    document.getElementById("mvListSub").textContent = t === MV_REFUNDED ? "已退费学员不计入在读，档案见模块四" : "按风险优先级排序 · 点击标签卡可切换筛选";
+    document.getElementById("mvListSub").textContent = t === MV_REFUNDED ? "已退费学员不计入在读，档案见模块五" : "按风险优先级排序 · 点击标签卡可切换筛选";
     document.getElementById("mvBody").innerHTML = list.map(mvRowHTML).join("") ||
       '<tr><td colspan="' + cols + '" class="empty">' + (t
         ? "当前筛选条件下没有「" + esc(t) + "」学员"
@@ -3604,7 +3691,7 @@ function downloadTestTemplate(testKey) {
     ["10. 不参加本次测试的学员，请删除整行或把分数列留空；可自由增删学员行，但不要改动姓名与编号列的列名与位置。"],
     ["11. 月考可以直接用月考页面下载的导出文件导入：在「" + TESTS[testKey] + "」一行点「⬆ 导入成绩」选择该文件即可，系统按「试卷科目 + 得分」自动聚合三科成绩（得分留空的科目按缺科处理）。"],
     [],
-    ["导入入口：模块二 · 学员学情信息 → 右上角「⬆ 批量导入成绩」→ 找到「" + TESTS[testKey] + "」→ 点「⬆ 导入成绩」"]
+    ["导入入口：模块三 · 学员学情信息 → 右上角「⬆ 批量导入成绩」→ 找到「" + TESTS[testKey] + "」→ 点「⬆ 导入成绩」"]
   ];
   requireXLSX().then(function () {
     const wb = XLSX.utils.book_new();
@@ -3859,7 +3946,7 @@ async function adminMergeExcel(file) {
 }
 
 /* ---------- 渲染路由 ---------- */
-const RENDER = { overview: renderOverview, basic: renderBasic, tests: renderTests, referral: renderReferral, refund: renderRefund, movement: renderMovement, links: renderLinks, settings: renderSettings };
+const RENDER = { overview: renderOverview, basic: renderBasic, provip: renderProVip, tests: renderTests, referral: renderReferral, refund: renderRefund, movement: renderMovement, links: renderLinks, settings: renderSettings };
 
 function buildNav() {
   const nav = document.getElementById("nav");
