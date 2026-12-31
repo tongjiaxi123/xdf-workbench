@@ -319,6 +319,22 @@ table.wk-tbl td.wk-tot b{font-size:14px;color:var(--brand)}
 .wk-note{color:var(--muted);font-size:11.5px;line-height:1.65;margin-top:10px}
 .wk-note b{color:#4b5c78}
 
+/* 无忧排班表（2026-12-31） */
+.sched-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 16px 12px;margin-bottom:14px}
+.sched-card.compact{margin-top:14px}
+table.sched-tbl{min-width:980px}
+table.sched-tbl th.owner,table.sched-tbl td.owner{position:sticky;left:0;z-index:2;background:#f8fafc;min-width:112px;box-shadow:1px 0 0 var(--line)}
+table.sched-tbl td.owner{background:#fff}
+table.sched-tbl td.sched-cell{padding:5px;min-width:118px}
+.sched-input{width:100%;min-width:108px;border:1px solid transparent;background:transparent;border-radius:6px;padding:7px 6px;color:var(--txt);font-size:12.5px;text-align:center;outline:none;transition:border-color .15s,background .15s}
+.sched-input::placeholder{color:#b6bfca;font-size:11.5px}
+.sched-input:hover:not([readonly]){border-color:#e6c9ce;background:#fffafb}
+.sched-input:focus{border-color:var(--brand);background:#fff;box-shadow:0 0 0 2px var(--brand-soft)}
+.sched-input.has-value{background:#fff7f8;border-color:#f3d6db;font-weight:600;color:#8f1730}
+.sched-input[readonly]{cursor:default;color:#4b5c78}
+table.sched-tbl td.today .sched-input{background:#fff0f2}
+table.sched-tbl td.today .sched-input.has-value{background:#ffe4e9;border-color:#efb7c2}
+
 .hint{background:var(--blue-soft);border-radius:8px;padding:10px 14px;color:#4b5c78;font-size:12.5px;line-height:1.7;margin-bottom:14px}
 .linkcell input{width:100%;min-width:300px;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:12px;color:#4b5c78;background:#fbfcfe}
 .steps{padding-left:20px;line-height:2}
@@ -947,7 +963,7 @@ const Store = {
 };
 
 /* ---------- 应用状态 ---------- */
-const S = { role: null, me: null, team: null, students: [], tab: "overview", testKw: "", openCards: new Set(), batchOpen: false, filters: { team: "", teacher: "", kw: "" }, basicKw: "", basicCols: {}, mvTag: "", legendOpen: false, weekOffset: 0, rfKw: "", rfCols: {}, vipKw: "", vipCols: {} };
+const S = { role: null, me: null, team: null, students: [], scheduleData: null, scheduleOffset: 0, tab: "overview", testKw: "", openCards: new Set(), batchOpen: false, filters: { team: "", teacher: "", kw: "" }, basicKw: "", basicCols: {}, mvTag: "", legendOpen: false, weekOffset: 0, rfKw: "", rfCols: {}, vipKw: "", vipCols: {} };
 
 /* 权限可见性 */
 function visibleStudents() {
@@ -956,6 +972,81 @@ function visibleStudents() {
   return S.students.filter(function (r) { return r.owner === S.me; });
 }
 function canEditRec(rec) { return S.role === "admin" || rec.owner === S.me; }
+
+/* ---------- 无忧排班表（复用 wb_students 表中的保留记录，避免新增数据表） ---------- */
+const SCHEDULE_ID = "__wb_wuyou_schedule_v1__";
+function isScheduleRec(rec) { return !!rec && (rec.id === SCHEDULE_ID || rec.kind === "schedule"); }
+function emptyScheduleData() { return { cells: {}, updatedAt: 0, updatedBy: "" }; }
+function normalizeScheduleData(data) {
+  const out = emptyScheduleData(), src = data && data.cells ? data.cells : {};
+  Object.keys(src).forEach(function (k) {
+    const c = src[k] || {};
+    out.cells[k] = { text: String(c.text == null ? "" : c.text).slice(0, 120), at: Number(c.at) || 0, by: String(c.by || "") };
+  });
+  out.updatedAt = Number(data && data.updatedAt) || 0;
+  out.updatedBy = String(data && data.updatedBy || "");
+  return out;
+}
+function ingestRecords(list) {
+  let scheduleRec = null;
+  S.students = (list || []).filter(function (r) {
+    if (isScheduleRec(r)) { scheduleRec = r; return false; }
+    return true;
+  });
+  if (scheduleRec) S.scheduleData = normalizeScheduleData(scheduleRec.schedule || scheduleRec);
+  else if (!S.scheduleData) S.scheduleData = emptyScheduleData();
+}
+function scheduleCellKey(owner, date) { return owner + "|" + date; }
+function scheduleCell(owner, date) {
+  const d = S.scheduleData || emptyScheduleData();
+  return (d.cells || {})[scheduleCellKey(owner, date)] || { text: "", at: 0, by: "" };
+}
+function canEditSchedule(owner) {
+  return S.role === "admin" || (S.role === "teacher" && S.team === "无忧" && S.me === owner);
+}
+function mergeScheduleData(a, b) {
+  const na = normalizeScheduleData(a), nb = normalizeScheduleData(b), out = emptyScheduleData();
+  Object.keys(na.cells).forEach(function (k) { out.cells[k] = na.cells[k]; });
+  Object.keys(nb.cells).forEach(function (k) {
+    const cur = out.cells[k], next = nb.cells[k];
+    if (!cur || (next.at || 0) >= (cur.at || 0)) out.cells[k] = next;
+  });
+  out.updatedAt = Math.max(na.updatedAt || 0, nb.updatedAt || 0);
+  out.updatedBy = nb.updatedAt >= na.updatedAt ? nb.updatedBy : na.updatedBy;
+  return out;
+}
+async function saveScheduleCell(owner, date, value, input) {
+  if (!canEditSchedule(owner)) return;
+  const now = Date.now(), prev = JSON.parse(JSON.stringify(S.scheduleData || emptyScheduleData()));
+  const local = normalizeScheduleData(prev);
+  local.cells[scheduleCellKey(owner, date)] = { text: String(value).slice(0, 120), at: now, by: S.me };
+  local.updatedAt = now; local.updatedBy = S.me;
+  S.scheduleData = local;
+  input.disabled = true;
+  try {
+    const all = await Store.list();
+    const remoteRec = (all || []).filter(isScheduleRec)[0];
+    const remote = remoteRec ? normalizeScheduleData(remoteRec.schedule || remoteRec) : emptyScheduleData();
+    const merged = mergeScheduleData(remote, local);
+    const rec = {
+      id: SCHEDULE_ID, kind: "schedule", owner: "", team: "无忧",
+      basic: { name: "无忧排班表", sid: "" }, schedule: merged,
+      createdAt: remoteRec && remoteRec.createdAt || now,
+      updatedAt: now, updatedBy: S.me
+    };
+    await Store.save(rec);
+    S.scheduleData = normalizeScheduleData(Object.assign({}, merged, { updatedAt: now, updatedBy: S.me }));
+    setSync("ok");
+    toast("排班已保存并同步", "ok");
+  } catch (e) {
+    S.scheduleData = prev;
+    input.value = scheduleCell(owner, date).text;
+    setSync("err");
+    toast("排班保存失败，已恢复原值：" + e.message, "err");
+  } finally {
+    input.disabled = false;
+  }
+}
 
 /* 学员整档转交：同一 id 只变更归属，基础信息/成绩/备注/分层/退费等全部保留 */
 function transferLogOf(r) { return Array.isArray(r.transferLog) ? r.transferLog : []; }
@@ -1096,15 +1187,23 @@ async function pollMerge() {
     const remote = await Store.list();
     const byId = {};
     S.students.forEach(function (r) { byId[r.id] = r; });
-    let changed = false;
+    let changed = false, scheduleChanged = false;
     remote.forEach(function (r) {
+      if (isScheduleRec(r)) {
+        const sd = normalizeScheduleData(r.schedule || r);
+        if ((r.updatedAt || 0) > (((S.scheduleData || {}).updatedAt) || 0)) {
+          S.scheduleData = Object.assign({}, sd, { updatedAt: Number(r.updatedAt) || 0, updatedBy: String(r.updatedBy || "") });
+          scheduleChanged = true;
+        }
+        return;
+      }
       const cur = byId[r.id];
       if (!cur || (r.updatedAt || 0) > (cur.updatedAt || 0)) { byId[r.id] = r; changed = true; }
     });
-    if (changed) {
-      S.students = Object.keys(byId).map(function (k) { return byId[k]; });
+    if (changed) S.students = Object.keys(byId).map(function (k) { return byId[k]; });
+    if (changed || scheduleChanged) {
       renderTab();
-      notifyPendingTransfers();
+      if (changed) notifyPendingTransfers();
     }
     setSync("ok");
   } catch (e) {
@@ -1127,6 +1226,7 @@ async function goWorkspace() {
   renderHeader();
   try {
     S.students = await Store.list();
+    ingestRecords(S.students);
     // 一次性迁移：把本机 localStorage 中的历史记录合并上传云端（LWW，幂等）
     try {
       const localRecs = await LocalStore.list();
@@ -1135,6 +1235,13 @@ async function goWorkspace() {
         S.students.forEach(function (r) { byId[r.id] = r; });
         const uploads = [];
         localRecs.forEach(function (r) {
+          if (isScheduleRec(r)) {
+            if ((r.updatedAt || 0) > ((S.scheduleData || {}).updatedAt || 0)) {
+              S.scheduleData = normalizeScheduleData(r.schedule || r);
+              uploads.push(r);
+            }
+            return;
+          }
           const cur = byId[r.id];
           if (!cur || (r.updatedAt || 0) > (cur.updatedAt || 0)) { byId[r.id] = r; uploads.push(r); }
         });
@@ -1229,12 +1336,14 @@ function renderHeader() {
 /* ---------- 导航 ---------- */
 function tabsForRole() {
   if (S.role === "admin") return [
-    ["overview", "数据总览"], ["basic", "学员基础信息"], ["provip", "模考二 · 专业课VIP课消看板"], ["tests", "学员学情信息"], ["referral", "转续看板"], ["refund", "退费学员档案"], ["movement", "异动学员看板"], ["links", "专属链接管理"], ["settings", "同步设置"]
+    ["overview", "数据总览"], ["schedule", "排班表更新"], ["basic", "学员基础信息"], ["provip", "模考二 · 专业课VIP课消看板"], ["tests", "学员学情信息"], ["referral", "转续看板"], ["refund", "退费学员档案"], ["movement", "异动学员看板"], ["links", "专属链接管理"], ["settings", "同步设置"]
   ];
   if (S.role === "leader") return [
     ["basic", "学员基础信息"], ["provip", "模考二 · 专业课VIP课消看板"], ["tests", "学员学情信息"], ["referral", "转续看板"], ["refund", "退费学员档案"], ["movement", "异动学员看板"], ["links", "本团队链接"]
   ];
-  return [["basic", "我的学员 · 基础信息"], ["provip", "模考二 · 专业课VIP课消看板"], ["tests", "学员学情信息"], ["referral", "转续看板"], ["refund", "退费学员档案"], ["movement", "异动学员看板"]];
+  const tabs = [["basic", "我的学员 · 基础信息"], ["provip", "模考二 · 专业课VIP课消看板"], ["tests", "学员学情信息"], ["referral", "转续看板"], ["refund", "退费学员档案"], ["movement", "异动学员看板"]];
+  if (S.team === "无忧") tabs.splice(1, 0, ["schedule", "排班表更新"]);
+  return tabs;
 }
 function switchTab(tab) {
   S.tab = tab;
@@ -1737,6 +1846,7 @@ function renderWechatBoard(list, base) {
     (S.role === "admin" ? '<button class="primary" id="btnAdd">＋ 新增学员（代录）</button>' : "") +
     '<button class="primary" id="btnImportBasic">⬆ 批量导入基础信息</button><button id="btnExport1">导出 Excel</button></div></div>' +
     '<div class="hint">首次录入有误可随时更正：点击表格最右侧「✎ 修改信息」即可修改该学员的全部基础信息（含学生姓名、学员编号、学生电话、性别、身份证号、生源地、本科学院、是否住宿、专业课学管、考季、报名科目、四六级成绩、院校专业等；「是否住宿」仅「集训营」项目可选）；先选<b>报名项目</b>（无忧走读 / 集训营）再选对应<b>报名课程</b>班次；选择「报名科目」后可在弹窗内填写<b>各科目标分数</b>（政治 100 / 英语 100 / 数学 150 / 专业课 150、300 或 400 满分制），用于「模块三 · 学情诊断报告」的目标对比；「家长微信」列可直接下拉切换「是 / 否」，切换后加微率看板即时刷新。也可点右上角「<b>⬆ 批量导入基础信息</b>」直接导入学管日常使用的《学员档案一表通》Excel，系统按「学员编号 + 姓名」自动匹配并填充。列表支持<b>按维度筛选</b>：点击表头列名旁的 ▾ 或上方下拉，按考季 / 报名项目 / 报名课程 / 报名科目 / 家长微信 / 负责学管等维度调取学员，可多个条件叠加，「导出 Excel」仅导出当前筛选结果。<b>列表顺序</b>：<b>未填写「报名时间」的学员固定在最上面</b>（便于及时补录），其余学员按报名时间<b>从早到晚</b>依次向下排列，同一天报名的按录入先后排列；表格表头与内容统一居中对齐。左侧「学生姓名 / 学员编号」两列已固定，横向滚动查看其它信息时始终可见。<b>「备注」列</b>显示该学员最新一条备注，点击备注框即可写新备注，并在弹窗中查看全部历史备注的内容、时间与记录人（保存后自动同步云端）。<br>本列表仅显示在读学员：已确认退费的学员自动移出，档案见「模块五 · 退费学员档案」；如需恢复，可在模块五撤销退费。</div>' +
+    (S.role === "teacher" && S.team === "无忧" ? scheduleCardHTML(true) : "") +
     '<div class="card"><div class="card-head"><h3>家长加微率统计看板</h3><span class="muted small">已添加家长微信学员 / 该学管在读学员数（随筛选联动，已退费学员不计入）</span></div>' +
     '<div class="tbl-wrap" style="border:none"><table class="tbl basic-tbl"><thead><tr><th>学管</th><th>团队</th><th>在读学员数</th><th>已添加家长微信</th><th>加微率</th><th>完成度</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
     '<div class="legend-note" style="margin-top:10px">整体加微率：<b>' + rate + "%</b>（" + added + "/" + total + " 名在读学员已添加家长微信） · 加微率≥80% 优秀 · ≥50% 良好 · ≥30% 待提升 · &lt;30% 需重点关注</div></div>" +
@@ -1746,6 +1856,7 @@ function renderWechatBoard(list, base) {
     "</tbody></table></div>" +
     '<div class="count">显示 <b>' + list.length + "</b> / 共 " + allRows.length + " 名在读学员" + (hasBf() ? ' · <span class="muted">当前为筛选结果，导出 Excel 仅包含所列学员</span>' : "") + "</div>";
   bindBasicFilterBar();
+  bindScheduleCard();
   syncPinWidth();
   requestAnimationFrame(syncPinWidth);
   if (S._kwFocus) {
@@ -2994,6 +3105,75 @@ function weekReportHTML() {
     '<div class="wk-note">统计口径：同一学员同一天多次保存只计 1 次（取当天最后一次分层）；本周内不同日期分别计入，故「合计」为维护人次而非去重人数。历史学员尚无分层维护日志的，按最近一次保存时间归入当天估算。<b>今日</b>列以浅红底高亮。</div>' +
     "</div>";
 }
+/* ---------- 无忧排班表（2026-12-31） ---------- */
+function scheduleWeekInfo(offset) {
+  const start = wkAddDays(wkStartOfWeek(new Date()), (Number(offset) || 0) * 7);
+  const days = [], keys = [];
+  for (let i = 0; i < 7; i++) { const d = wkAddDays(start, i); days.push(d); keys.push(wkYmd(d)); }
+  return { start: start, days: days, keys: keys, todayKey: wkYmd(new Date()) };
+}
+function scheduleRangeText(w) {
+  const a = w.days[0], b = w.days[6];
+  return a.getFullYear() + "." + wkMD(a) + " — " + b.getFullYear() + "." + wkMD(b);
+}
+function scheduleCardHTML(compact) {
+  if (!(S.role === "admin" || (S.role === "teacher" && S.team === "无忧"))) return "";
+  const w = scheduleWeekInfo(S.scheduleOffset);
+  const owners = (TEAMS["无忧"] && TEAMS["无忧"].teachers || []).slice();
+  const sd = S.scheduleData || emptyScheduleData();
+  let filled = 0;
+  owners.forEach(function (o) { w.keys.forEach(function (k) { if (scheduleCell(o, k).text) filled++; }); });
+  const head = '<tr><th class="owner">学管姓名</th>' + w.days.map(function (d, i) {
+    const k = w.keys[i];
+    return '<th class="' + (k === w.todayKey ? "today" : "") + '">' + wkWd(i) + '<br><span class="wk-th-md">' + wkMD(d) + "</span></th>";
+  }).join("") + "</tr>";
+  const body = owners.map(function (owner) {
+    const tds = w.keys.map(function (k) {
+      const c = scheduleCell(owner, k), editable = canEditSchedule(owner);
+      const title = c.at ? "最近更新：" + new Date(c.at).toLocaleString("zh-CN", { hour12: false }) + (c.by ? " · " + c.by : "") : "尚未填写";
+      return '<td class="sched-cell' + (k === w.todayKey ? " today" : "") + '">' +
+        '<input class="sched-input' + (c.text ? " has-value" : "") + '" data-sched-owner="' + esc(owner) + '" data-sched-date="' + k + '" value="' + esc(c.text) + '" maxlength="120" placeholder="班次/时间" title="' + esc(title) + '"' + (editable ? "" : " readonly") + "></td>";
+    }).join("");
+    return '<tr><td class="owner">' + esc(owner) + (S.role === "teacher" && S.me === owner ? '<span class="wk-team">我</span>' : "") + "</td>" + tds + "</tr>";
+  }).join("");
+  const updated = sd.updatedAt ? "最近同步：" + new Date(sd.updatedAt).toLocaleString("zh-CN", { hour12: false }) + (sd.updatedBy ? " · " + sd.updatedBy : "") : "尚未填写排班";
+  return '<section class="sched-card' + (compact ? " compact" : "") + '">' +
+    '<div class="wk-head"><h3>排班表更新</h3><div class="wk-nav">' +
+    '<button type="button" data-sched-week="-1">‹ 上一周</button>' +
+    '<span class="wk-range">' + scheduleRangeText(w) + ((S.scheduleOffset || 0) === 0 ? " · 本周" : "") + "</span>" +
+    '<button type="button" data-sched-week="1">下一周 ›</button>' +
+    '<button type="button" data-sched-week="0"' + ((S.scheduleOffset || 0) === 0 ? ' class="on"' : "") + ">回到本周</button>" +
+    (compact ? '<button type="button" class="primary" data-sched-open>打开完整排班表</button>' : "") +
+    "</div></div>" +
+    '<div class="wk-sub">横向为星期一至星期日及对应日期，纵向为无忧学管姓名。' + (S.role === "admin" ? "管理员可维护全部学管排班。" : "仅可修改本人一行，其他学管排班只读。") + "填写后自动保存并同步至所有无忧学管及管理员首页；本周已排 <b>" + filled + "</b> 人次。</div>" +
+    '<div class="wk-table-wrap"><table class="wk-tbl sched-tbl"><thead>' + head + "</thead><tbody>" + body + "</tbody></table></div>" +
+    '<div class="wk-note">单元格可直接填写班次、时间或值班内容，清空后保存即取消该日排班。<b>今日</b>列以浅红底高亮。' + updated + "</div></section>";
+}
+function bindScheduleCard() {
+  const root = document.getElementById("main");
+  if (!root) return;
+  root.querySelectorAll("[data-sched-week]").forEach(function (b) {
+    b.onclick = function () {
+      const d = parseInt(b.dataset.schedWeek, 10);
+      S.scheduleOffset = d === 0 ? 0 : (Number(S.scheduleOffset) || 0) + d;
+      renderTab();
+    };
+  });
+  const open = root.querySelector("[data-sched-open]");
+  if (open) open.onclick = function () { switchTab("schedule"); };
+  root.querySelectorAll("[data-sched-owner]").forEach(function (input) {
+    input.onchange = function () { saveScheduleCell(input.dataset.schedOwner, input.dataset.schedDate, input.value.trim(), input); };
+    input.onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); input.blur(); } };
+  });
+}
+function renderSchedule() {
+  document.getElementById("main").innerHTML =
+    '<div class="pagehead"><h2>排班表更新</h2><div class="pagenav"><span class="muted small">无忧学管 · 云端同步</span></div></div>' +
+    '<div class="hint">本模块用于统一维护无忧学管每周排班。管理员可编辑全部学管；无忧学管登录后仅可编辑本人一行。所有修改自动保存，并同步到其他无忧学管工作台和管理员首页。</div>' +
+    scheduleCardHTML(false);
+  bindScheduleCard();
+}
+
 function renderReferral() {
   const base = rfBase();
   const list = rfFilteredList(base).slice().sort(function (a, b) { return computeLayer(b.referral).score - computeLayer(a.referral).score; });
@@ -3595,6 +3775,7 @@ function renderOverview() {
     '<div class="stat"><b>' + wechatRate + '%</b><span>在读学员家长加微率（' + wechatAdded + "人）</span></div>" +
     '<div class="stat"><b>' + refunded.length + "</b><span>已确认退费学员 · ¥" + refundAmt.toLocaleString("zh-CN") + "</span></div>" +
     "</div>" +
+    scheduleCardHTML(true) +
     '<h3 class="sect">各学管在读学员数量</h3><div class="stats-grid teachers">' + teacherCards + "</div>" +
     (risk.length ? '<div class="riskbox"><h4>⚠ 失联风险学员清单</h4>' + risk.map(function (r) { return '<span class="tag tag-danger">' + esc(r.basic.name) + "（" + esc(r.basic.sid) + " · " + esc(r.owner) + "）</span>"; }).join(" ") + "</div>" : "") +
     '<div class="card"><h3>分层分布</h3><div class="stats-grid">' +
@@ -3604,6 +3785,7 @@ function renderOverview() {
   document.getElementById("btnGotoMovement").onclick = function () { switchTab("movement"); };
   document.getElementById("btnMerge").onclick = function () { document.getElementById("mergeFile").click(); };
   document.getElementById("mergeFile").onchange = function () { if (document.getElementById("mergeFile").files[0]) adminMergeExcel(document.getElementById("mergeFile").files[0]); };
+  bindScheduleCard();
 }
 
 /* ---------- 链接管理 ---------- */
@@ -4067,7 +4249,7 @@ async function adminMergeExcel(file) {
 }
 
 /* ---------- 渲染路由 ---------- */
-const RENDER = { overview: renderOverview, basic: renderBasic, provip: renderProVip, tests: renderTests, referral: renderReferral, refund: renderRefund, movement: renderMovement, links: renderLinks, settings: renderSettings };
+const RENDER = { overview: renderOverview, schedule: renderSchedule, basic: renderBasic, provip: renderProVip, tests: renderTests, referral: renderReferral, refund: renderRefund, movement: renderMovement, links: renderLinks, settings: renderSettings };
 
 function buildNav() {
   const nav = document.getElementById("nav");
