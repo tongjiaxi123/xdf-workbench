@@ -1962,6 +1962,8 @@ function proVipOf(r) {
   return v;
 }
 function vipMonthSum(r) { const v = proVipOf(r); return VIP_MONTHS.reduce(function (s, m) { return s + (Number(v.months[m]) || 0); }, 0); }
+function vipCurrentMonth() { const d = new Date(); return (d.getMonth() + 1) + "月"; }
+function vipCurrentMonthUsed(r) { const v = proVipOf(r); return new Date().getFullYear() === 2027 ? (Number(v.months[vipCurrentMonth()]) || 0) : 0; }
 function vipTotalUsed(r) { const v = proVipOf(r); return (Number(v.history) || 0) + vipMonthSum(r); }
 function vipRate(r) { const total = Number(proVipOf(r).hours) || 0; return total > 0 ? vipTotalUsed(r) / total * 100 : 0; }
 function dayDiff(a, b) {
@@ -1992,6 +1994,8 @@ const VIP_FILTER_DEFS = [
   { label: "定校时间", key: "fixedDate", get: function (r) { return proVipOf(r).fixedDate || "（未填）"; } },
   { label: "定向预警", key: "warn", get: function (r) { return vipWarn(r).text; } },
   { label: "是否匹配", key: "matched", domain: ["是", "否"], get: function (r) { return proVipOf(r).matched || "（未填）"; } },
+  { label: "是否入职", key: "hired", domain: ["是", "否"], get: function (r) { return proVipOf(r).hired || "（未填）"; } },
+  { label: "专业课老师姓名", key: "proTeacher", get: function (r) { return proVipOf(r).proTeacher || "（未填）"; } },
   { label: "是否开课", key: "started", domain: ["是", "否"], get: function (r) { return proVipOf(r).started || "（未填）"; } },
   { label: "历史课消", key: "history", get: function (r) { return proVipOf(r).history === "" || proVipOf(r).history == null ? "（未填）" : String(proVipOf(r).history); } },
   { label: "总课消", key: "used", get: function (r) { return String(vipTotalUsed(r)); } },
@@ -2099,6 +2103,7 @@ function renderProVip() {
   const totalUsed = list.reduce(function (s, r) { return s + vipTotalUsed(r); }, 0);
   const warned = list.filter(function (r) { return vipWarn(r).cls === "tag-danger"; }).length;
   const opened = list.filter(function (r) { return proVipOf(r).started === "是"; }).length;
+  const monthUsed = list.reduce(function (s, r) { return s + vipCurrentMonthUsed(r); }, 0);
   document.getElementById("main").innerHTML =
     '<div class="pagehead"><h2>模考二 · 专业课VIP课消看板</h2></div>' +
     '<div class="hint">自动纳入基础信息中专业课项目为 <b>专业课VIP20H / 专业课VIP40H / 专业课70HVIP</b> 的学员。姓名、编号、考季、院校专业、目标分数、报名时间均从基础信息实时同步；报名VIP总小时数默认按课程同步，此后可手动修改。总课消 = 历史课消（2027年1月前）+ 2027年1—12月月度课消；课消率 = 总课消 ÷ 报名VIP总小时数。定向预警：定校时间与报名时间相差 <b>30天及以上</b> 为预警，不足30天为正常。</div>' +
@@ -2107,7 +2112,8 @@ function renderProVip() {
     '<div class="stat"><b>' + totalHours + '</b><span>报名VIP总小时数</span></div>' +
     '<div class="stat"><b>' + totalUsed + '</b><span>累计课消小时数</span></div>' +
     '<div class="stat"><b>' + warned + '</b><span>定向预警人数</span></div>' +
-    '<div class="stat"><b>' + opened + '</b><span>已开课人数</span></div></div>' +
+    '<div class="stat"><b>' + opened + '</b><span>已开课人数</span></div>' +
+    '<div class="stat"><b>' + monthUsed + '</b><span>' + new Date().getFullYear() + "年" + vipCurrentMonth() + '课消小时数</span></div></div>' +
     vipInfoHTML(base, list.length) +
     '<div class="tbl-wrap"><table class="tbl vip-tbl"><thead>' +
     '<tr><th class="pin1"><span class="th-lab">学生姓名</span><input id="vipKw" class="rf-kw" placeholder="输入姓名筛选" value="' + esc(S.vipKw || "") + '"></th>' + vipHeadHTML().replace(/^<tr>/, "") +
@@ -2116,11 +2122,12 @@ function renderProVip() {
       const b = r.basic, v = proVipOf(r), w = vipWarn(r), editable = canEditRec(r);
       function inp(field, val, type) { return '<input class="vip-input" data-vip="' + r.id + '" data-field="' + field + '" type="' + (type || "number") + '" min="' + (type === "date" ? "" : "0") + '" step="' + (type === "date" ? "" : "0.5") + '" value="' + esc(val === undefined || val === null ? "" : val) + '"' + (editable ? "" : " disabled") + '>'; }
       function sel(field, val) { return '<select class="vip-input" data-vip="' + r.id + '" data-field="' + field + '"' + (editable ? "" : " disabled") + '><option value="">—</option><option value="是"' + (val === "是" ? " selected" : "") + '>是</option><option value="否"' + (val === "否" ? " selected" : "") + '>否</option></select>'; }
+      function txt(field, val) { return '<input class="vip-input" data-vip="' + r.id + '" data-field="' + field + '" type="text" value="' + esc(val || "") + '"' + (editable ? "" : " disabled") + '>'; }
       return '<tr><td class="pin1 nowrap" title="' + esc(b.name) + '">' + esc(b.name) + '</td><td class="pin2 nowrap" title="' + esc(b.sid) + '">' + esc(b.sid) + '</td><td>' + esc(b.season) + '</td><td>' + esc(b.undergradCollege || b.undergrad) + '</td><td>' + esc(b.major) + '</td><td>' + esc(b.targetSchool) + '</td><td>' + esc(b.targetMajor) + '</td><td>' + esc((b.targetScores || {}).pro || "—") + '</td><td class="nowrap">' + esc(b.enrollDate) + '</td>' +
-        '<td>' + inp("hours", v.hours) + '</td><td>' + sel("fixed", v.fixed) + '</td><td>' + inp("fixedDate", v.fixedDate, "date") + '</td><td><span class="tag ' + w.cls + '">' + w.text + '</span></td><td>' + sel("matched", v.matched) + '</td><td>' + sel("started", v.started) + '</td><td>' + inp("history", v.history) + '</td>' +
+        '<td>' + inp("hours", v.hours) + '</td><td>' + sel("fixed", v.fixed) + '</td><td>' + inp("fixedDate", v.fixedDate, "date") + '</td><td><span class="tag ' + w.cls + '">' + w.text + '</span></td><td>' + sel("matched", v.matched) + '</td><td>' + sel("hired", v.hired) + '</td><td>' + txt("proTeacher", v.proTeacher) + '</td><td>' + sel("started", v.started) + '</td><td>' + inp("history", v.history) + '</td>' +
         VIP_MONTHS.map(function (m) { return '<td>' + inp("month:" + m, v.months[m]) + '</td>'; }).join("") +
         '<td class="num"><b>' + vipTotalUsed(r) + '</b></td><td class="nowrap"><span class="tag ' + (vipRate(r) >= 100 ? "tag-ok" : "tag-warn") + '">' + vipRate(r).toFixed(1) + '%</span></td></tr>';
-    }).join("") || '<tr><td colspan="30" class="empty">暂无专业课VIP课时学员，请先在基础信息选择相应专业课项目</td></tr>') +
+    }).join("") || '<tr><td colspan="32" class="empty">暂无专业课VIP课时学员，请先在基础信息选择相应专业课项目</td></tr>') +
     '</tbody></table></div>';
   document.querySelectorAll("[data-vip]").forEach(function (el) {
     el.onchange = function () {
