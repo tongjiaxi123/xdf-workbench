@@ -101,6 +101,11 @@ input,select{font-family:inherit;font-size:14px}
 .topbar .spacer{flex:1}
 .rolebadge{background:var(--brand-soft);color:var(--brand);padding:5px 12px;border-radius:999px;font-size:12.5px;font-weight:600}
 .syncdot{color:var(--muted);font-size:12.5px;display:flex;align-items:center;gap:6px}
+.transfer-badge{display:inline-flex;min-width:18px;height:18px;padding:0 5px;margin-left:5px;border-radius:999px;background:var(--red);color:#fff;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+.transfer-warn{padding:11px 13px;margin-bottom:14px;border:1px solid #f3c2c2;background:#fff5f5;color:#991b1b;border-radius:9px;font-size:13px;line-height:1.7}
+.transfer-item{padding:11px 0;border-bottom:1px solid var(--line)}
+.transfer-item b{display:block;margin-bottom:4px}.transfer-item span{font-size:12px;color:var(--muted)}.transfer-item p{margin:5px 0 0;font-size:13px}
+.actions .mini{white-space:nowrap}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
 .dot-ok{background:var(--green)}.dot-err{background:var(--red)}.dot-local{background:var(--orange)}
 .nav{background:#fff;border-bottom:1px solid var(--line);padding:0 24px;display:flex;gap:4px}
@@ -526,6 +531,7 @@ button.mini.fold-tog:hover{border-color:var(--brand);background:var(--brand-soft
     <div class="spacer"></div>
     <div class="syncdot" id="syncDot"></div>
     <div class="rolebadge" id="roleBadge"></div>
+    <button class="mini" id="transferBell" style="display:none">🔔 转交提醒</button>
     <button class="mini" onclick="logout()">退出</button>
   </div>
   <div class="nav" id="nav"></div>
@@ -944,6 +950,85 @@ function visibleStudents() {
 }
 function canEditRec(rec) { return S.role === "admin" || rec.owner === S.me; }
 
+/* 学员整档转交：同一 id 只变更归属，基础信息/成绩/备注/分层/退费等全部保留 */
+function transferLogOf(r) { return Array.isArray(r.transferLog) ? r.transferLog : []; }
+function pendingTransfers() {
+  if (S.role === "admin") return [];
+  return S.students.filter(function (r) {
+    return r.owner === S.me && transferLogOf(r).some(function (x) { return x.to === S.me && !x.readAt; });
+  });
+}
+function updateTransferBadge() {
+  const b = document.getElementById("transferBell");
+  if (!b) return;
+  const n = pendingTransfers().length;
+  b.innerHTML = "🔔 转交提醒" + (n ? '<span class="transfer-badge">' + n + "</span>" : "");
+  b.title = n ? "有 " + n + " 名新转交学员待查看" : "暂无未读转交提醒";
+}
+function openTransferModal(rec) {
+  if (!rec || !canEditRec(rec)) return;
+  const targets = ALL_TEACHERS.filter(function (n) { return n !== rec.owner; });
+  openModal('<div class="modal-head"><h3>转交学员 · ' + esc(rec.basic.name) + "（" + esc(rec.basic.sid) + '）</h3><button class="mini" onclick="closeModal()">✕</button></div>' +
+    '<div class="transfer-warn">转交后，该学员将<b>完整移动到新学管名下</b>，您将不再看到该生；基础信息、成绩、备注、转续分层、异动与退费档案全部保留。</div>' +
+    '<label>接收学管 <span class="req">*</span></label><select id="tfTo">' + targets.map(function (n) { return '<option value="' + esc(n) + '">' + esc(n) + "（" + esc(TEAM_OF[n]) + "学管）</option>"; }).join("") + '</select>' +
+    '<label>转交说明</label><textarea id="tfNote" rows="3" placeholder="选填，例如：学员后续由接收学管继续跟进"></textarea>' +
+    '<div class="modal-actions"><button class="mini" onclick="closeModal()">取消</button><button class="mini primary" id="tfSave">确认转交</button></div>');
+  document.getElementById("tfSave").onclick = async function () {
+    const to = document.getElementById("tfTo").value;
+    const note = document.getElementById("tfNote").value.trim();
+    if (!to || to === rec.owner) { toast("请选择不同的接收学管", "err"); return; }
+    if (!confirm("确认将学员「" + rec.basic.name + "（" + rec.basic.sid + "）」完整转交给「" + to + "」吗？\n\n转交后您将不再看到该学员。")) return;
+    const btn = document.getElementById("tfSave"); btn.disabled = true; btn.textContent = "正在转交…";
+    const next = JSON.parse(JSON.stringify(rec));
+    next.owner = to; next.team = TEAM_OF[to] || ""; next.updatedAt = Date.now();
+    next.transferLog = transferLogOf(next).concat([{ from: rec.owner, to: to, note: note, at: next.updatedAt, readAt: 0 }]).slice(-100);
+    try {
+      await Store.save(next);
+      const i = S.students.findIndex(function (x) { return x.id === next.id; });
+      if (i >= 0) S.students[i] = next;
+      closeModal(); renderTab(); updateTransferBadge(); setSync("ok");
+      toast("已将「" + rec.basic.name + "」完整转交给「" + to + "」，对方将收到转交提醒", "ok");
+    } catch (e) {
+      setSync("err"); toast("转交失败，学员档案未变更：" + e.message, "err");
+      btn.disabled = false; btn.textContent = "确认转交";
+    }
+  };
+}
+async function readTransfers(ids) {
+  const set = {}; ids.forEach(function (id) { set[id] = true; });
+  const list = S.students.filter(function (r) { return set[r.id] && r.owner === S.me; });
+  for (let i = 0; i < list.length; i++) {
+    const next = JSON.parse(JSON.stringify(list[i]));
+    next.transferLog = transferLogOf(next).map(function (x) { return x.to === S.me && !x.readAt ? Object.assign({}, x, { readAt: Date.now() }) : x; });
+    next.updatedAt = Date.now();
+    try {
+      await Store.save(next);
+      const j = S.students.findIndex(function (x) { return x.id === next.id; }); if (j >= 0) S.students[j] = next;
+    } catch (e) { /* 未读状态保存失败不阻断查看 */ }
+  }
+  renderTab(); updateTransferBadge();
+}
+function openTransferInbox(ids) {
+  const rows = S.students.filter(function (r) { return ids.indexOf(r.id) >= 0; });
+  openModal('<div class="modal-head"><h3>新转交学员提醒</h3><button class="mini" onclick="closeModal()">✕</button></div>' +
+    '<div class="transfer-warn">以下学员已完整转入您的名下，请及时跟进。</div>' +
+    rows.map(function (r) {
+      const lg = transferLogOf(r).filter(function (x) { return x.to === S.me && !x.readAt; }).slice(-1)[0] || {};
+      return '<div class="transfer-item"><b>' + esc(r.basic.name) + "（" + esc(r.basic.sid) + "）</b><span>来自：" + esc(lg.from || "—") + " · " + new Date(lg.at || Date.now()).toLocaleString("zh-CN", { hour12: false }) + "</span>" + (lg.note ? '<p>说明：' + esc(lg.note) + "</p>" : "") + '</div>';
+    }).join("") + '<div class="modal-actions"><button class="mini" id="tfLater">稍后处理</button><button class="mini primary" id="tfRead">我知道了</button></div>');
+  document.getElementById("tfLater").onclick = closeModal;
+  document.getElementById("tfRead").onclick = function () { closeModal(); readTransfers(ids); };
+}
+function notifyPendingTransfers() {
+  updateTransferBadge();
+  if (!S._tfNotified) S._tfNotified = {};
+  const list = pendingTransfers().filter(function (r) { return !S._tfNotified[r.id]; });
+  if (!list.length) return;
+  list.forEach(function (r) { S._tfNotified[r.id] = true; });
+  toast("您有 " + list.length + " 名新转交学员，点击右上角「转交提醒」查看", "ok");
+  setTimeout(function () { if (S.role && pendingTransfers().length) openTransferInbox(pendingTransfers().map(function (r) { return r.id; })); }, 500);
+}
+
 /* ---------- 数据操作 ---------- */
 function emptyRec(owner) {
   return {
@@ -1012,6 +1097,7 @@ async function pollMerge() {
     if (changed) {
       S.students = Object.keys(byId).map(function (k) { return byId[k]; });
       renderTab();
+      notifyPendingTransfers();
     }
     setSync("ok");
   } catch (e) {
@@ -1059,6 +1145,7 @@ async function goWorkspace() {
     toast("数据读取失败：" + e.message, "err");
   }
   if (S.role === "admin") switchTab("overview"); else switchTab("basic");
+  notifyPendingTransfers();
   if (isCloud()) setInterval(pollMerge, 25000);
 }
 function logout() {
@@ -1121,6 +1208,14 @@ function roleLabel() {
 }
 function renderHeader() {
   document.getElementById("roleBadge").textContent = roleLabel();
+  const bell = document.getElementById("transferBell");
+  if (bell) bell.style.display = S.role === "teacher" ? "inline-block" : "none";
+  if (bell) bell.onclick = function () {
+    const list = pendingTransfers();
+    if (list.length) openTransferInbox(list.map(function (r) { return r.id; }));
+    else toast("暂无未读转交提醒", "ok");
+  };
+  updateTransferBadge();
   setSync("ok");
 }
 
@@ -1573,7 +1668,7 @@ function basicRowHTML(r) {
     '<td class="nowrap">' + esc(r.owner) + "</td>" +
     '<td class="nowrap">' + esc(b.proTutor) + "</td>" +
     '<td class="note-td" data-note-cell="' + esc(r.id) + '">' + noteCellHTML(r) + "</td>" +
-    '<td class="actions">' + (canEditRec(r) ? '<button class="mini primary" data-act="edit" data-id="' + r.id + '">✎ 修改信息</button> <button class="mini danger" data-act="del" data-id="' + r.id + '">删除</button>' : '<span class="muted">只读</span>') + "</td>" +
+    '<td class="actions">' + (canEditRec(r) ? '<button class="mini primary" data-act="edit" data-id="' + r.id + '">✎ 修改信息</button> <button class="mini" data-act="transfer" data-id="' + r.id + '">转交</button> <button class="mini danger" data-act="del" data-id="' + r.id + '">删除</button>' : '<span class="muted">只读</span>') + "</td>" +
     "</tr>";
 }
 /* 模块一学员列表排序（2026-12-05）：未填写报名时间的学员置顶，其余按报名时间从早到晚（升序）依次往下。
@@ -1657,6 +1752,7 @@ function renderWechatBoard(list, base) {
   if (btnImpBasic) btnImpBasic.onclick = openBasicImportModal;
   document.getElementById("btnExport1").onclick = function () { exportBasic(list); };
   document.querySelectorAll('#main [data-act="edit"]').forEach(function (b) { b.onclick = function () { const r = S.students.find(function (x) { return x.id === b.dataset.id; }); openBasicModal(r); }; });
+  document.querySelectorAll('#main [data-act="transfer"]').forEach(function (b) { b.onclick = function () { openTransferModal(S.students.find(function (x) { return x.id === b.dataset.id; })); }; });
   document.querySelectorAll('#main [data-act="del"]').forEach(function (b) { b.onclick = function () { delRec(S.students.find(function (x) { return x.id === b.dataset.id; })); }; });
   document.querySelectorAll("#main [data-wechat]").forEach(function (sel) {
     sel.onchange = async function () {
